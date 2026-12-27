@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Items/Weapons/Mosin/Mosin.tscn" id="1"]
+[ext_resource type="Script" path="res://Scripts/SlotData.gd" id="2"]
+[ext_resource type="Resource" path="res://BoltExampleM28/Bolt_Example_Mosin.tres" id="3"]
+[ext_resource type="ArrayMesh" path="res://Items/Weapons/SVD/Files/MS_SVD_Magazine_LOD0.obj" id="4"]
+[ext_resource type="Material" path="res://Items/Weapons/SVD/Files/MT_SVD.tres" id="5"]
+
+[sub_resource type="Resource" id="Slot"]
+resource_local_to_scene = true
+script = ExtResource("2")
+itemData = ExtResource("3")
+
+[node name="Bolt_Example_Mosin" instance=ExtResource("1")]
+slotData = SubResource("Slot")
+
+[node name="SVD_Magazine" type="Node3D" parent="Attachments"]
+position = Vector3(0, -0.098, 0.102)
+visible = false
+
+[node name="LOD0" type="MeshInstance3D" parent="Attachments/SVD_Magazine"]
+layers = 4
+mesh = ExtResource("4")
+surface_material_override/0 = ExtResource("5")

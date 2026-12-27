@@ -1,0 +1,13 @@
+[mod]
+name="Bolt Action Example (M28 and Mosin)"
+id="bolt-action-example-m28"
+version="1.0.0"
+
+[autoload]
+BoltExampleM28="res://BoltExampleM28/Main.gd"
+
+[registry]
+enabled=true
+
+[dependencies]
+required=["bolt-action-framework"]

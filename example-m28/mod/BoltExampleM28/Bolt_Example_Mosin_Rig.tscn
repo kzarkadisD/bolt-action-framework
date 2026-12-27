@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Items/Weapons/Mosin/Mosin_Rig.tscn" id="1"]
+[ext_resource type="Resource" path="res://BoltExampleM28/Bolt_Example_Mosin.tres" id="2"]
+[ext_resource type="Script" path="res://BoltAction/BoltRifle.gd" id="3"]
+[ext_resource type="Resource" path="res://BoltExampleM28/Bolt_Example_Mosin_Bolt.tres" id="4"]
+[ext_resource type="ArrayMesh" path="res://Items/Weapons/SVD/Files/MS_SVD_Magazine_LOD0.obj" id="5"]
+[ext_resource type="Material" path="res://Items/Weapons/SVD/Files/MT_SVD.tres" id="6"]
+
+[node name="Bolt_Example_Mosin_Rig" instance=ExtResource("1")]
+data = ExtResource("2")
+
+[node name="Bolt" type="Node3D" parent="Handling/Sway/Noise/Tilt/Impulse/Recoil/Holder/Mosin/Armature/Skeleton3D/References"]
+position = Vector3(0, 0, -0.034)
+script = ExtResource("3")
+config = ExtResource("4")
+
+[node name="Handle" type="Node3D" parent="Handling/Sway/Noise/Tilt/Impulse/Recoil/Holder/Mosin/Armature/Skeleton3D/References/Bolt"]
+
+[node name="Magazine" type="MeshInstance3D" parent="Handling/Sway/Noise/Tilt/Impulse/Recoil/Holder/Mosin/Armature/Skeleton3D/References"]
+position = Vector3(0, -0.098, 0)
+visible = false
+layers = 2
+mesh = ExtResource("5")
+surface_material_override/0 = ExtResource("6")

@@ -31,7 +31,7 @@ func run() -> void:
 		check("ImmersiveXP mounts", ProjectSettings.load_resource_pack(OS.get_environment("IXP")))
 		for n in ["Recoil", "WeaponRig"]: var s: Script = load("res://ImmersiveXP/%s.gd" % n); s.take_over_path("res://Scripts/%s.gd" % n); keep.append(s)
 		g.set_script(load("res://ImmersiveXP/GameData.gd"))
-		keep.append(ResourceLoader.load("res://Items/Weapons/SVD/SVD_Rig.tscn", "", ResourceLoader.CACHE_MODE_REPLACE))   # the game has it loaded with the plain code
+		for b in ["SVD/SVD", "M28/M28", "M28/M28_MOD", "Mosin/Mosin"]: keep.append(ResourceLoader.load("res://Items/Weapons/%s_Rig.tscn" % b, "", ResourceLoader.CACHE_MODE_REPLACE))   # the game has it loaded with the plain code
 	var scene := OS.get_environment("RIG"); gun = load(OS.get_environment("GUN")); mag = load(OS.get_environment("MAG")); check("animations made at the start", load("res://BoltAction/Stroke.gd").warm_up(load(scene))); var full: int = mag.maxAmount
 	# The few parts of the game's scene that the weapon code asks for
 	var map := Node.new(); map.name = "Map"; root.add_child(map); current_scene = map; var core := node("Core", map); var cam := node("Camera", core); node("ID", cam)
@@ -80,7 +80,7 @@ func GetMagazine(_data, weaponSlot, swap):
 	await seconds(.3); clicks = 0; await tap("fire"); check("one click on an empty chamber", clicks == 1, clicks); g.weaponPosition = 1; clicks = 0; await tap("fire"); check("no click while lowered", clicks == 0 and slot.amount == full, clicks); g.weaponPosition = 2; is_state("no second shot without the bolt", full, false)
 	ui.mags = [slot_mag(3)]; Input.action_press("reload"); await steps(2); Input.action_release("reload"); var back := 0.0; var lift := 0.0; var early := false; var during := 0
 	for i in int(1.0 * Engine.physics_ticks_per_second):
-		await physics_frame; back = maxf(back, closed.z - bolt.position.z); lift = maxf(lift, absf(bolt.get_node("Handle").rotation_degrees.z)); early = early or slot.chamber
+		await physics_frame; back = maxf(back, closed.z - bolt.position.z); lift = maxf(lift, absf(bolt.get_node("Handle").rotation_degrees.z)); early = early or (slot.chamber and bolt.stroke >= 0.0 and bolt.stroke < bolt.base.times.lower[0])
 		if i == 60: Input.action_press("fire"); 
 		if i == 64: Input.action_release("fire")
 	check("bolt moves all the way", back > far * .95 and lift > bolt.config.lift_angle * .92, [snappedf(back, .001), snappedf(lift, 1)]); check("not loaded before it closes", not early); check("one case out", get_meta("cases", 0) == 1 and not slot.casing)

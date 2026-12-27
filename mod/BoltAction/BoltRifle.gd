@@ -1,6 +1,7 @@
 extends Node3D
 # Makes a held rifle a bolt-action rifle that takes magazines. Put it on the bolt, below References in a rig that is
-# built on the game's SVD_Rig.tscn, with a child called Handle, and give it a BoltConfig. It adds the rest by itself.
+# built on the game's SVD, M28, M28 (MOD) or Mosin, with a child called Handle, and give it a BoltConfig. On the M28 and
+# Mosin the rig also needs a mesh called Magazine below References. The rest is added by itself.
 # - A shot leaves the chamber empty. The reload key then works the bolt, as on the game's M28.
 # - With the magazine empty or missing, the reload key is the game's own magazine change, which ends with the stroke.
 # - The key for loading single rounds opens the bolt, which stays back. The fire key then puts in one loose round after
@@ -15,6 +16,7 @@ signal closed               # the bolt is closed again
 signal round_loaded         # a single round was put in by hand
 
 const Stroke := preload("res://BoltAction/Stroke.gd")
+const Base := preload("res://BoltAction/Base.gd")
 const CHANGES := [&"Reload_Tactical", &"Reload_Empty", &"Magazine_Attach_Tactical", &"Magazine_Attach_Empty", &"Magazine_Detach"]
 const CARTRIDGE := "res://Items/Ammo/Cartridges/Cartridge_Rifle.tscn"
 
@@ -22,6 +24,8 @@ const CARTRIDGE := "res://Items/Ammo/Cartridges/Cartridge_Rifle.tscn"
 
 var stroke := -1.0        # seconds into the stroke, below 0 when the bolt is at rest
 var grip := 1.0           # how firmly the right hand holds the bolt, for Hands.gd
+var reaching := 1.0       # how much the left hand is led to the magazine, for Hands.gd
+var base := {}            # the game's rifle this one is built on, see Base.gd
 var rest: Vector3         # where the bolt is when it is closed
 var _view := 18.0
 var _muzzle := 0.0
@@ -35,6 +39,8 @@ var _sighted_data: Resource   # copies of the rifle's data for the recoil only: 
 var _scoped_data: Resource    # and with a magnifying scope
 
 var _handle: Node3D
+var _magazine: MeshInstance3D       # on the M28 and Mosin, which have none of their own
+var _magazine_rest: Transform3D
 var _round: Node3D
 
 
@@ -45,11 +51,14 @@ func _ready() -> void:
 		set_process(false)
 		set_physics_process(false)
 		return
+	base = Base.of(owner.skeleton)
 	rest = position
 	_handle = get_node("Handle")
 	_muzzle = owner.muzzle.position.z
 	Stroke.prepare(config, owner.animations, owner.animator, owner.skeleton)
 	owner.fireTimer = 1.0
+	if base["native"]:
+		_take_over()
 	prepare_recoil()
 	var first := Node.new()
 	first.name = "First"
@@ -68,6 +77,19 @@ func _ready() -> void:
 	owner.skeleton.add_child.call_deferred(hands)
 
 
+# The M28 and Mosin know nothing of magazines. This runs before the rig's own _ready.
+func _take_over() -> void:
+	_magazine = get_parent().get_node("Magazine")
+	_magazine_rest = _magazine.transform
+	owner.magazine = _magazine
+	if _magazine.has_node("Bullets") and _magazine.get_node("Bullets").get_child_count() >= 2:
+		owner.bullets = _magazine.get_node("Bullets")
+	var round_in_hand: Node = owner.skeleton.get_node_or_null("Bullet")
+	if round_in_hand != null:
+		round_in_hand.visible = false      # Round is used instead, at the place and size of the settings
+	reaching = 0.0
+
+
 # What is wrong with how the rifle is set up, in words for its maker. Empty if it is fine.
 func problems(rig: Node) -> PackedStringArray:
 	var wrong := PackedStringArray()
@@ -75,10 +97,13 @@ func problems(rig: Node) -> PackedStringArray:
 		wrong.append("the bolt has no BoltConfig")
 	if not has_node("Handle"):
 		wrong.append("the bolt has no child called Handle")
-	if rig == null or not "skeleton" in rig or rig.skeleton == null or rig.skeleton.find_bone("SVD_Slide") != 3 or rig.skeleton.find_bone("SVD_Magazine") != 6:
-		wrong.append("the rig is not built on the game's SVD_Rig.tscn")
+	var built_on: Dictionary = Base.of(rig.skeleton) if rig != null and "skeleton" in rig else {}
+	if built_on.is_empty():
+		wrong.append("the rig is not built on the game's SVD_Rig, M28_Rig, M28_MOD_Rig or Mosin_Rig")
 	elif get_parent() != rig.skeleton.get_node_or_null("References"):
 		wrong.append("the bolt is not directly below References")
+	elif built_on["native"] and not rig.skeleton.get_node("References").get_node_or_null("Magazine") is MeshInstance3D:
+		wrong.append("the rig has no mesh called Magazine below References")
 	var data: Resource = rig.data if rig != null and "data" in rig else null
 	if data == null:
 		wrong.append("the rig has no weapon data")
@@ -104,8 +129,12 @@ func _process(delta: float) -> void:
 	owner.raycast.position.y = config.iron_height if optic == null else optic.position.y
 	if config.suppressed_muzzle != 0.0:
 		owner.muzzle.position.z = _muzzle if owner.activeMuzzle == null else config.suppressed_muzzle
-	position = rest + Vector3(0, 0, -config.pull_length * Stroke.pulled(stroke))
-	_handle.rotation_degrees.z = -config.lift_angle * Stroke.lifted(stroke)
+	position = rest + Vector3(0, 0, -config.pull_length * Stroke.pulled(base["times"], stroke))
+	_handle.rotation_degrees.z = -config.lift_angle * Stroke.lifted(base["times"], stroke)
+	if _magazine != null:
+		var body: int = owner.skeleton.find_bone(Base.body(base))
+		var frame: Transform3D = owner.skeleton.get_bone_global_pose(body) * owner.skeleton.get_bone_global_rest(body).affine_inverse()
+		_magazine.transform = frame.affine_inverse() * owner.skeleton.get_bone_global_pose(owner.skeleton.find_bone(Base.MAGAZINE_BONE)) * _magazine_rest
 	_zoom(delta)
 
 
@@ -261,20 +290,23 @@ func _follow(slot) -> void:
 	var at: float = owner.animator.get("parameters/playback").get_current_play_position()
 	var last := stroke
 	grip = 1.0
+	if base["native"]:
+		reaching = Stroke.reaching(owner.GetAnimationLength() - (base["times"]["length"] if Stroke.STARTS.has(state) else 0.0), at) if CHANGES.has(state) else 0.0
+	var times: Dictionary = base["times"]
 	_round.visible = state == &"Insert" and at < Stroke.PUSHED
 	match state:
 		&"Insert_Start":
-			stroke = Stroke.at(Stroke.OPEN, at)
+			stroke = Stroke.opening(times, at)
 			grip = 1.0 - smoothstep(Stroke.LEAVE.x, Stroke.LEAVE.x + 0.12, at)
 		&"Insert_Idle", &"Insert":
-			stroke = Stroke.HOLD
+			stroke = times["hold"]
 			grip = 0.0
 			if _round.visible:
 				_round.transform = Stroke.round_at(config, at).scaled_local(Vector3.ONE * config.round_size)
 			elif state == &"Insert":
 				owner.UpdateBullets()
 		&"Insert_End":
-			stroke = Stroke.at(Stroke.CLOSE, at)
+			stroke = Stroke.closing(times, at)
 			grip = smoothstep(Stroke.COME.y - 0.12, Stroke.COME.y, at)
 		_:
 			if not Stroke.STARTS.has(state):
@@ -291,10 +323,10 @@ func _follow(slot) -> void:
 			stroke = maxf(at - Stroke.STARTS[state], -1.0)
 	if last < 0.0 and stroke >= 0.0 and not _working and Stroke.STARTS.has(state):
 		owner.PlayReload()
-	if last < Stroke.PULL.y and stroke >= Stroke.PULL.y and slot.casing:
+	if last < times["pull"][1] and stroke >= times["pull"][1] and slot.casing:
 		slot.casing = false
 		_eject()
-	if last < Stroke.LOWER.y and stroke >= Stroke.LOWER.y:
+	if last < times["lower"][1] and stroke >= times["lower"][1]:
 		owner.slideLocked = false
 		if (_working or _closing) and not slot.chamber and slot.amount > 0:
 			slot.chamber = true
