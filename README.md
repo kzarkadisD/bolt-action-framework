@@ -104,3 +104,7 @@ python tools/pack.py .
 ```
 
 makes `build/BoltActionFramework.vmz` and `build/BoltExample.vmz`. `tools/test_setup.gd` checks the framework's messages and the example. `tools/ballista_on_framework.py` makes a test copy of the FN Ballista that uses the framework, to check changes against a finished rifle. No game files are included.
+
+## Licence
+
+[MIT](LICENSE). You can use the framework, the example and the tools in your own mods, free or not, as long as the licence text stays with them. Road to Vostok and its assets belong to their owner.
