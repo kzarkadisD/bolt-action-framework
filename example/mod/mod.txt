@@ -1,0 +1,13 @@
+[mod]
+name="Bolt Action Example"
+id="bolt-action-example"
+version="1.0.0"
+
+[autoload]
+BoltExample="res://BoltExample/Main.gd"
+
+[registry]
+enabled=true
+
+[dependencies]
+required=["bolt-action-framework"]

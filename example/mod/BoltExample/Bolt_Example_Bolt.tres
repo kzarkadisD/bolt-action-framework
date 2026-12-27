@@ -1,0 +1,14 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://BoltAction/BoltConfig.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+knob = Vector3(-0.058, -0.012, 0.13)
+lift_angle = 60.0
+pull_length = 0.08
+wrist_roll = -20.0
+opening = Vector3(-0.024, 0.022, 0.19)
+opening_side = 35.0
+magazine_shift = Vector3(0, 0, 0)
+iron_height = 0.044

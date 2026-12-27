@@ -1,0 +1,99 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://Scripts/WeaponData.gd" id="1"]
+[ext_resource type="Script" path="res://Scripts/ItemData.gd" id="2"]
+[ext_resource type="Resource" path="res://Items/Weapons/SVD/SVD_Magazine.tres" id="3"]
+[ext_resource type="Resource" path="res://Items/Attachments/ACOG/ACOG.tres" id="4"]
+[ext_resource type="Resource" path="res://Items/Attachments/EXPS/EXPS.tres" id="5"]
+[ext_resource type="Resource" path="res://Items/Attachments/Micro/Micro.tres" id="6"]
+[ext_resource type="Resource" path="res://Items/Attachments/Vudu/Vudu.tres" id="7"]
+[ext_resource type="Resource" path="res://Items/Attachments/PBS/PBS.tres" id="8"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/SVD/SVD_Fire.tres" id="9"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/SVD/SVD_Fire_Suppressed.tres" id="10"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/SVD/SVD_Reload_Tactical.tres" id="11"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/SVD/SVD_Magazine_Attach_Tactical.tres" id="12"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/SVD/SVD_Magazine_Detach.tres" id="13"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/Mosin/Mosin_Reload.tres" id="14"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/Mosin/Mosin_Insert_Start.tres" id="15"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/Mosin/Mosin_Insert.tres" id="16"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/Mosin/Mosin_Insert_End.tres" id="17"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/SVD/SVD_Magazine_Check.tres" id="18"]
+[ext_resource type="Resource" path="res://Audio/Equipment/Weapons/SVD/SVD_Tail_Outdoor.tres" id="19"]
+[ext_resource type="Resource" path="res://Audio/Effects/Tails/Tail_Rifle_Indoor.tres" id="20"]
+[ext_resource type="Resource" path="res://Audio/Effects/Tails/Tail_Rifle_Indoor_SD.tres" id="21"]
+[ext_resource type="Resource" path="res://Audio/Effects/Tails/Tail_Rifle_Outdoor_SD.tres" id="22"]
+[ext_resource type="Resource" path="res://Items/Ammo/Ammo_762x54R/Ammo_762x54R.tres" id="23"]
+[ext_resource type="Texture2D" path="res://Items/Weapons/SVD/Files/Icon_SVD.png" id="24"]
+[ext_resource type="PackedScene" path="res://Items/Weapons/SVD/SVD_8x2.tscn" id="25"]
+
+[resource]
+script = ExtResource("1")
+weaponType = "Rifle"
+weaponAction = "Semi"
+fireSemi = ExtResource("9")
+fireSuppressed = ExtResource("10")
+reloadEmpty = ExtResource("11")
+reloadTactical = ExtResource("11")
+magazineAttachEmpty = ExtResource("12")
+magazineAttachTactical = ExtResource("12")
+magazineDetach = ExtResource("13")
+reload = ExtResource("14")
+insertStart = ExtResource("15")
+insert = ExtResource("16")
+insertEnd = ExtResource("17")
+ammoCheck = ExtResource("18")
+tailOutdoor = ExtResource("19")
+tailIndoor = ExtResource("20")
+tailIndoorSuppressed = ExtResource("21")
+tailOutdoorSuppressed = ExtResource("22")
+ammo = ExtResource("23")
+caliber = "7.62x54R"
+casing = 0
+damage = 50.0
+penetration = 4
+fireRate = 0.08
+magazineSize = 10
+kick = 0.1
+kickPower = 20.0
+kickRecovery = 20.0
+verticalRecoil = 0.1
+horizontalRecoil = 0.01
+rotationPower = 20.0
+rotationRecovery = 20.0
+slideDirection = 2
+slideMovement = -0.14
+slideSpeed = 2.0
+slideLock = true
+selectorDirection = 2
+useMount = true
+lowPosition = Vector3(0.02, -0.1, -0.15)
+lowRotation = Vector3(15, 20, 0)
+highPosition = Vector3(0.04, -0.06, -0.14)
+aimPosition = Vector3(0, -0.044, -0.1)
+cantedPosition = Vector3(0, -0.06, -0.12)
+cantedRotation = Vector3(0, 0, -45)
+inspectPosition = Vector3(-0.02, -0.05, 0)
+inspectRotation = Vector3(0, -2, 0)
+collisionPosition = Vector3(0.03, -0.15, -0.12)
+collisionRotation = Vector3(45, 15, 0)
+file = "Bolt_Example"
+name = "Bolt-Action VSD (Example)"
+inventory = "Bolt VSD"
+rotated = "Bolt VSD"
+equipment = "Bolt VSD"
+display = "Bolt VSD"
+type = "Weapon"
+subtype = "Rifle"
+weight = 5.3
+value = 2000
+rarity = 1
+icon = ExtResource("24")
+tetris = ExtResource("25")
+size = Vector2(8, 2)
+compatible = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8")])
+slots = Array[String](["Primary"])
+showCondition = true
+military = true
+gunsmith = true
+orientation = 90.0
+wallOffset = 0.04

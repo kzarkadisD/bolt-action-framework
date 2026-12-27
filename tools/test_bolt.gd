@@ -1,0 +1,147 @@
+extends SceneTree
+# Plays a rifle made with the framework, with the game's own weapon code and simulated keys: shots, bolt, magazine changes, single rounds.
+# PART: all but the single rounds (main) or only them (rounds).
+# MOD_ZIP: the packed mod, FRAMEWORK: the packed framework, as .zip files. IXP: optional, a .zip copy of the mod ImmersiveXP, which replaces the game's weapon code. GUN, MAG: the rifle's and its magazine's .tres. RIG: its _Rig.tscn.
+var bad := 0
+func check(name: String, ok: bool, extra = "") -> void:
+	print("CHECK ", "ok   " if ok else "FAIL ", name, " ", extra)
+	if not ok: bad += 1
+func node(name: String, parent: Node, made: Node = null) -> Node:
+	var n := made if made != null else Node3D.new(); n.name = name; parent.add_child(n); return n
+func script(code: String) -> GDScript: var s := GDScript.new(); s.source_code = code; s.reload(); return s
+var keep := []   # or the replaced scripts would be dropped again
+var rig; var slot; var g; var ui; var man; var gun; var mag; var far := 0.0; var clicks := 0; var cases := 0; var sounds := []
+func steps(n: int) -> void: for i in n: await physics_frame
+func seconds(t: float) -> void: await steps(int(t * Engine.physics_ticks_per_second))
+func tap(action: String) -> void:
+	Input.action_press(action); await steps(2); Input.action_release(action); await steps(2)
+func settle(limit := 8.0) -> float:   # waits until the rifle is at rest and tells how long it took
+	var t := 0
+	while t < limit * Engine.physics_ticks_per_second:
+		await physics_frame; t += 1
+		if t > 30 and rig.animator.get("parameters/playback").get_current_node() == &"Idle" and not g.isReloading: break
+	return float(t) / Engine.physics_ticks_per_second
+func state() -> Array: return [slot.amount, slot.chamber]
+func is_state(name: String, amount: int, chamber: bool) -> void: check(name, slot.amount == amount and slot.chamber == chamber, state())
+func _initialize() -> void: run()
+func run() -> void:
+	for z in ["FRAMEWORK", "MOD_ZIP"]: if OS.get_environment(z) != "": check(z + " mounts", ProjectSettings.load_resource_pack(OS.get_environment(z)))
+	g = load("res://Resources/GameData.tres")
+	if OS.get_environment("IXP") != "":
+		check("ImmersiveXP mounts", ProjectSettings.load_resource_pack(OS.get_environment("IXP")))
+		for n in ["Recoil", "WeaponRig"]: var s: Script = load("res://ImmersiveXP/%s.gd" % n); s.take_over_path("res://Scripts/%s.gd" % n); keep.append(s)
+		g.set_script(load("res://ImmersiveXP/GameData.gd"))
+		keep.append(ResourceLoader.load("res://Items/Weapons/SVD/SVD_Rig.tscn", "", ResourceLoader.CACHE_MODE_REPLACE))   # the game has it loaded with the plain code
+	var scene := OS.get_environment("RIG"); gun = load(OS.get_environment("GUN")); mag = load(OS.get_environment("MAG")); check("animations made at the start", load("res://BoltAction/Stroke.gd").warm_up(load(scene))); var full: int = mag.maxAmount
+	# The few parts of the game's scene that the weapon code asks for
+	var map := Node.new(); map.name = "Map"; root.add_child(map); current_scene = map; var core := node("Core", map); var cam := node("Camera", core); node("ID", cam)
+	man = node("Manager", cam, script("extends Node3D\nvar primarySlot\nvar secondarySlot\nvar flash\nvar muzzleFlash = load('res://Test/x') if false else null\nvar muzzleSmoke\nvar casingRifle\nvar hitDefault\nvar hitBlood\n").new())
+	var u := node("UI", core); var item := script("extends Node\nvar slotData\nfunc UpdateDetails(): pass\nfunc UpdateSprite(): pass\n")
+	# GetMagazine is the game's own (Interface.gd), with the magazines in a list instead of the inventory grid
+	ui = node("Interface", u, script("""extends Node
+var mags := []
+var loose := 0
+func GetAmmo(_data):
+	if loose == 0: return false
+	loose -= 1; return true
+func GetMagazine(_data, weaponSlot, swap):
+	var best = null
+	for m in mags: if m.amount != 0 and (best == null or m.amount > best.amount): best = m
+	if best == null: return false
+	var s = weaponSlot.get_child(0).slotData
+	if swap:
+		var w = s.amount; s.amount = best.amount; best.amount = w
+		if s.amount != 0 and not s.chamber: s.chamber = true; s.amount -= 1
+	else:
+		if s.chamber: s.amount = best.amount
+		else: s.amount = best.amount - 1; s.chamber = true
+		mags.erase(best)
+	return true
+""").new())
+	var hud := node("HUD", u, script("extends Node3D\nvar chamber\nvar magazine\n").new())
+	for n in ["chamber", "magazine"]: var a := node(n, hud, Control.new()); var b := node("B", a, Control.new()); node("L", b, Label.new()); hud.set(n, a)
+	slot = load("res://Scripts/SlotData.gd").new(); slot.itemData = gun; slot.amount = full; slot.chamber = true; slot.condition = 100; slot.mode = 1; slot.nested.append(mag)
+	var ps := node("Primary", map, Node.new()); var it = item.new(); it.slotData = slot; ps.add_child(it); man.primarySlot = ps
+	# Simple stand-ins for smoke and cases: they only count
+	var fx := PackedScene.new(); var puff = script("extends Node3D\nfunc Emit(_a, _b): get_tree().set_meta('cases', get_tree().get_meta('cases', 0) + 1)\n").new(); fx.pack(puff); man.casingRifle = fx
+	var fy := PackedScene.new(); fy.pack(script("extends Node3D\nfunc Emit(_a, _b): pass\n").new()); man.muzzleSmoke = fy; man.muzzleFlash = fy
+	for p in ["freeze", "isCaching", "isPlacing", "isDrawing", "isOccupied", "isInserting", "isTransitioning", "isColliding", "isAiming", "secondary"]: g.set(p, false)
+	g.primary = true
+	rig = load(scene).instantiate(); man.add_child(rig); await steps(5); rig.Magazine(true, false); g.weaponPosition = 2; await steps(20)
+	check("weapon code in use", OS.get_environment("IXP") == "" or "jamMultiplier" in rig, rig.get_script().resource_path)
+	check("at rest", rig.animator.get("parameters/playback").get_current_node() == &"Idle" and rig.magazine.visible)
+	rig.child_entered_tree.connect(func(_n): clicks += 1)   # sounds of the rifle itself, like the click, are added to it
+	var bolt = rig.skeleton.get_node("References/Bolt"); var closed: Vector3 = bolt.position
+	far = bolt.config.pull_length; check("set up by itself", rig.skeleton.has_node("References/Round") and rig.skeleton.has_node("Hands") and bolt.has_node("First")); var told := []
+	for n in ["shot", "case_thrown", "closed", "round_loaded"]: bolt.connect(n, func(): told.append(n))
+
+	if OS.get_environment("PART") == "rounds": await rounds(bolt, closed, full); print("CHECK RESULT ", "PASS" if bad == 0 else "FAIL %d" % bad); quit(bad); return
+	clicks = 0; await tap("fire"); check("no click with the shot", clicks == 0, clicks); is_state("a shot empties the chamber, no round lost", full, false); check("case stays in", slot.casing and get_meta("cases", 0) == 0)
+	await seconds(.3); clicks = 0; await tap("fire"); check("one click on an empty chamber", clicks == 1, clicks); g.weaponPosition = 1; clicks = 0; await tap("fire"); check("no click while lowered", clicks == 0 and slot.amount == full, clicks); g.weaponPosition = 2; is_state("no second shot without the bolt", full, false)
+	ui.mags = [slot_mag(3)]; Input.action_press("reload"); await steps(2); Input.action_release("reload"); var back := 0.0; var lift := 0.0; var early := false; var during := 0
+	for i in int(1.0 * Engine.physics_ticks_per_second):
+		await physics_frame; back = maxf(back, closed.z - bolt.position.z); lift = maxf(lift, absf(bolt.get_node("Handle").rotation_degrees.z)); early = early or slot.chamber
+		if i == 60: Input.action_press("fire"); 
+		if i == 64: Input.action_release("fire")
+	check("bolt moves all the way", back > far * .95 and lift > bolt.config.lift_angle * .92, [snappedf(back, .001), snappedf(lift, 1)]); check("not loaded before it closes", not early); check("one case out", get_meta("cases", 0) == 1 and not slot.casing)
+	var took: float = 1.0 + await settle(); is_state("bolt loads one round", full - 1, true); check("magazine not changed by the same key", ui.mags.size() == 1 and ui.mags[0].amount == 3); check("bolt closed again", bolt.position.is_equal_approx(closed)); check("stroke time", took < 2.0, snappedf(took, .01))
+	check("signals", told == ["shot", "case_thrown", "closed"], told)
+	ui.mags = []; await tap("reload"); await seconds(.3); is_state("R with nothing to load does nothing", full - 1, true)
+	# Swap to a magazine with one round less: the same change in numbers as a shot
+	ui.mags = [slot_mag(full - 2)]; await tap("reload"); took = await settle(); is_state("changing to a fuller-looking magazine is no shot", full - 2, true); check("magazine change time", took > 3.5 and took < 4.6, snappedf(took, .01)); check("old magazine kept its rounds", ui.mags[0].amount == full - 1)
+	# Empty it
+	ui.mags = []; var shots := 0
+	while slot.chamber and shots < 20:
+		await seconds(.15); await tap("fire"); shots += 1; await steps(4)
+		if slot.amount > 0: await tap("reload"); await settle()
+	check("every round fires once", shots == full - 1, shots); is_state("empty", 0, false); check("cases out", get_meta("cases", 0) == shots, get_meta("cases", 0))
+	await tap("reload"); await seconds(.3); is_state("empty with no magazine", 0, false)
+	var before: int = get_meta("cases", 0); ui.mags = [slot_mag(full)]; back = 0.0; Input.action_press("reload"); await steps(2); Input.action_release("reload"); var held_off := true
+	for i in int(5.3 * Engine.physics_ticks_per_second): await physics_frame; back = maxf(back, closed.z - bolt.position.z); held_off = held_off and (i < 4 or g.isReloading)
+	await settle(); check("the view zooms out for the whole change", held_off); is_state("empty reload", full - 1, true); check("empty reload works the bolt", back > far * .95 and get_meta("cases", 0) == before + 1)
+	await seconds(.2); await tap("fire"); is_state("fires after an empty reload", full - 1, false)
+	# A new magazine from the inventory while the chamber is empty (the game loads the round, then calls Magazine)
+	slot.amount = full - 1; slot.chamber = true; back = 0.0; rig.Magazine(true, true)
+	for i in int(5.3 * Engine.physics_ticks_per_second): await physics_frame; back = maxf(back, closed.z - bolt.position.z)
+	check("magazine from the inventory ends with the bolt", back > far * .95); await settle()
+	# Out and in again
+	rig.Magazine(false, true); await seconds(3.2); check("magazine out", not rig.magazine.visible and slot.amount == 0 and slot.chamber); await tap("fire"); is_state("the round in the chamber still fires", 0, false)
+	ui.mags = [slot_mag(full)]; await tap("reload"); await seconds(.2); check("attach plays", rig.animator.get("parameters/playback").get_current_node() == &"Magazine_Attach_Empty"); await seconds(4.2); await settle(); is_state("magazine in, bolt worked", full - 1, true); check("magazine shown", rig.magazine.visible)
+	# Jam: the key clears it and leaves the bolt alone
+	ui.mags = []; slot.state = "Jammed"; clicks = 0; await tap("fire"); check("no click of ours when jammed", clicks == (1 if rig.has_method("PlayTriggerClick") else 0), clicks); is_state("no shot when jammed", full - 1, true); await tap("reload"); await steps(10); check("jam is cleared by the game", bolt.stroke < 0.0); await seconds(2.2); check("jam cleared", slot.state == ""); is_state("jam loses nothing", full - 1, true); await tap("fire")
+	# Put away in the middle of a stroke
+	await tap("reload"); await seconds(.3); rig.free(); g.isReloading = false; rig = load(scene).instantiate(); man.add_child(rig); await steps(5); rig.Magazine(true, false); g.weaponPosition = 2; await steps(10)
+	is_state("put away half way: still to be worked", full - 1, false); await tap("reload"); await settle(); is_state("and works when drawn again", full - 2, true)
+	print("CHECK RESULT ", "PASS" if bad == 0 else "FAIL %d" % bad); quit(bad)
+func press(action: String) -> void:   # the left mouse button is both keys at once, as in the game
+	for a in [action] + (["fire"] if action == "insert" else []): Input.action_press(a)
+	await steps(2)
+	for a in [action] + (["fire"] if action == "insert" else []): Input.action_release(a)
+	await steps(2)
+func anim() -> StringName: return rig.animator.get("parameters/playback").get_current_node()
+func rounds(bolt, closed: Vector3, full: int) -> void:
+	# Without a magazine: one round, straight into the chamber
+	rig.Magazine(false, false); slot.nested.clear(); slot.amount = 0; slot.chamber = false; slot.casing = true; ui.loose = 3; set_meta("cases", 0)
+	await press("prepare"); await seconds(1.5); check("bolt opens", anim() == &"Insert_Idle" and closed.z - bolt.position.z > far * .95 and g.isInserting, anim()); check("old case out", get_meta("cases", 0) == 1 and not slot.casing)
+	await seconds(1.5); check("and stays back", anim() == &"Insert_Idle" and closed.z - bolt.position.z > far * .95); await press("reload"); await seconds(.2); check("reload key does nothing meanwhile", anim() == &"Insert_Idle")
+	await press("insert"); await steps(4); check("round in the hand", anim() == &"Insert" and rig.skeleton.get_node("References/Round").visible); await seconds(1.0); is_state("one round goes in", 0, true); check("taken from the inventory", ui.loose == 2); check("round no longer in the hand", not rig.skeleton.get_node("References/Round").visible)
+	await press("insert"); await seconds(.3); is_state("no room for a second, and no shot with the bolt open", 0, true); check("nothing taken", ui.loose == 2 and anim() == &"Insert_Idle")
+	await press("prepare"); await seconds(2.0); check("bolt closes", anim() == &"Idle" and bolt.position.is_equal_approx(closed) and not g.isInserting and not g.isReloading, anim()); is_state("round still there", 0, true)
+	await tap("fire"); is_state("and fires", 0, false); await seconds(.2)
+	# With a magazine: fill it up
+	rig.Magazine(true, false); slot.nested.append(mag); slot.amount = full - 3; ui.loose = 9; await steps(5)
+	await press("prepare"); await seconds(1.5)
+	for i in 5: await press("insert"); await seconds(1.0)
+	is_state("magazine filled, then the chamber, not more", full, true); check("only as many as fit", ui.loose == 5, ui.loose); await press("prepare"); await seconds(2.0); is_state("nothing changes on closing", full, true)
+	# The case from the first test in the game: full, one shot, then the loading key
+	await tap("fire"); await seconds(.2); await press("prepare"); await seconds(1.5); check("opens with a full magazine", anim() == &"Insert_Idle"); await press("insert"); await seconds(1.0); is_state("round goes into the chamber", full, true); await press("prepare"); await seconds(2.0)
+	await tap("fire"); await seconds(.2); await press("prepare"); await seconds(1.5); await press("prepare"); await seconds(2.0); is_state("open and close alone loads from the magazine", full - 1, true)
+	await press("prepare"); await seconds(1.5); check("a loaded rifle can be topped up", anim() == &"Insert_Idle"); await press("insert"); await seconds(1.0); await press("prepare"); await seconds(2.0); is_state("full and one in the chamber", full, true)
+	await press("prepare"); await seconds(1.5); check("opens even when all is full, like the M28", anim() == &"Insert_Idle"); var had: int = ui.loose; await press("insert"); await seconds(.3); check("but takes nothing", ui.loose == had and slot.amount == full and slot.chamber); await press("prepare"); await seconds(2.0); is_state("still full", full, true)
+	await tap("fire"); slot.amount = 1; ui.loose = 0; await seconds(.2); await press("prepare"); await seconds(1.5); await press("insert"); await seconds(.3); is_state("no loose ammo", 1, false); check("bolt still open", anim() == &"Insert_Idle"); await press("prepare"); await seconds(2.0); is_state("closing loads from the magazine", 0, true)
+	slot.amount = 0; slot.state = "Jammed"; await press("prepare"); await seconds(.3); check("not while jammed", anim() == &"Idle" and not g.isInserting); slot.state = ""
+	# The rest still works afterwards
+	await tap("fire"); ui.mags = [slot_mag(full)]; await tap("reload"); await seconds(5.6); await settle(); is_state("empty reload afterwards", full - 1, true); await tap("fire"); await seconds(.2); await tap("reload"); await settle(); is_state("bolt afterwards", full - 2, true)
+	# Two rifles in a row use the same prepared animations
+	rig.free(); g.isReloading = false; rig = load(OS.get_environment("RIG")).instantiate(); man.add_child(rig); await steps(5); rig.Magazine(true, false); g.weaponPosition = 2; slot.amount = 2; ui.loose = 1; await steps(10); await press("prepare"); await seconds(1.5); check("works on the next rifle", anim() == &"Insert_Idle"); await press("insert"); await seconds(1.0); check("round taken", slot.amount == 3 and ui.loose == 0)
+func slot_mag(n: int): var s = load("res://Scripts/SlotData.gd").new(); s.itemData = mag; s.amount = n; return s

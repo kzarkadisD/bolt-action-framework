@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Items/Weapons/SVD/SVD.tscn" id="1"]
+[ext_resource type="Script" path="res://Scripts/SlotData.gd" id="2"]
+[ext_resource type="Resource" path="res://BoltExample/Bolt_Example.tres" id="3"]
+
+[sub_resource type="Resource" id="Slot"]
+resource_local_to_scene = true
+script = ExtResource("2")
+itemData = ExtResource("3")
+
+[node name="Bolt_Example" instance=ExtResource("1")]
+slotData = SubResource("Slot")

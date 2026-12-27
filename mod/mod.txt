@@ -1,0 +1,7 @@
+[mod]
+name="Bolt Action Framework"
+id="bolt-action-framework"
+version="1.0.0"
+
+[autoload]
+BoltAction="res://BoltAction/Main.gd"

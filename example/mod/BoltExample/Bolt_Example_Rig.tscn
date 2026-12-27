@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Items/Weapons/SVD/SVD_Rig.tscn" id="1"]
+[ext_resource type="Resource" path="res://BoltExample/Bolt_Example.tres" id="2"]
+[ext_resource type="Script" path="res://BoltAction/BoltRifle.gd" id="3"]
+[ext_resource type="Resource" path="res://BoltExample/Bolt_Example_Bolt.tres" id="4"]
+
+[sub_resource type="StandardMaterial3D" id="Steel"]
+albedo_color = Color(0.09, 0.09, 0.1, 1)
+metallic = 0.6
+roughness = 0.45
+
+[sub_resource type="CylinderMesh" id="Body"]
+material = SubResource("Steel")
+top_radius = 0.0085
+bottom_radius = 0.0085
+height = 0.11
+
+[sub_resource type="CylinderMesh" id="Arm"]
+material = SubResource("Steel")
+top_radius = 0.0035
+bottom_radius = 0.0035
+height = 0.062
+
+[sub_resource type="SphereMesh" id="Knob"]
+material = SubResource("Steel")
+radius = 0.009
+height = 0.018
+
+[node name="Bolt_Example_Rig" instance=ExtResource("1")]
+data = ExtResource("2")
+
+[node name="Slide" parent="Handling/Sway/Noise/Tilt/Impulse/Recoil/Holder/SVD/Armature/Skeleton3D"]
+visible = false
+
+[node name="Bolt" type="Node3D" parent="Handling/Sway/Noise/Tilt/Impulse/Recoil/Holder/SVD/Armature/Skeleton3D/References"]
+position = Vector3(0, 0.012, 0.13)
+script = ExtResource("3")
+config = ExtResource("4")
+
+[node name="Body" type="MeshInstance3D" parent="Handling/Sway/Noise/Tilt/Impulse/Recoil/Holder/SVD/Armature/Skeleton3D/References/Bolt"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0.055)
+layers = 2
+mesh = SubResource("Body")
+
+[node name="Handle" type="Node3D" parent="Handling/Sway/Noise/Tilt/Impulse/Recoil/Holder/SVD/Armature/Skeleton3D/References/Bolt"]
+
+[node name="Arm" type="MeshInstance3D" parent="Handling/Sway/Noise/Tilt/Impulse/Recoil/Holder/SVD/Armature/Skeleton3D/References/Bolt/Handle"]
+transform = Transform3D(0.382, 0.924, 0, -0.924, 0.382, 0, 0, 0, 1, -0.029, -0.012, 0)
+layers = 2
+mesh = SubResource("Arm")
+
+[node name="Knob" type="MeshInstance3D" parent="Handling/Sway/Noise/Tilt/Impulse/Recoil/Holder/SVD/Armature/Skeleton3D/References/Bolt/Handle"]
+position = Vector3(-0.058, -0.024, 0)
+layers = 2
+mesh = SubResource("Knob")
