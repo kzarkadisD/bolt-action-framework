@@ -1,0 +1,7 @@
+# Packed mods, game files and anything built from them: never commit
+build/
+*.vmz
+*.pck
+*.zip
+
+__pycache__/

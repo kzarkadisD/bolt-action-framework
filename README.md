@@ -82,6 +82,8 @@ If a rifle is not set up right, it stays a semi-automatic and the game's log say
 
 Run the tools from an empty folder, and set `APPDATA` to a temporary folder first. Godot would otherwise use your real save folder.
 
+Found a problem, or stuck with your rifle? Open an [issue](https://github.com/kzarkadisD/bolt-action-framework/issues), with the lines of the game's log that start with `[BoltAction]`.
+
 ## For your own scripts
 
 `Bolt` has four signals: `shot`, `case_thrown`, `closed` and `round_loaded`.
@@ -97,7 +99,7 @@ Please don't put a copy of the framework into your own mod. Two copies would get
 ## Changes
 
 **1.0.0**
-- First version, made from the [FN Ballista](../fn-ballista/)'s bolt
+- First version, made from the [FN Ballista](https://github.com/kzarkadisD/VostokMods/tree/main/fn-ballista)'s bolt
 
 ## Building it
 
@@ -105,7 +107,7 @@ Please don't put a copy of the framework into your own mod. Two copies would get
 python tools/pack.py .
 ```
 
-makes `build/BoltActionFramework.vmz` and `build/BoltExample.vmz`. `tools/test_setup.gd` checks the framework's messages and the example. `tools/ballista_on_framework.py` makes a test copy of the FN Ballista that uses the framework, to check changes against a finished rifle. No game files are included.
+makes `build/BoltActionFramework.vmz` and `build/BoltExample.vmz`. `tools/test_setup.gd` checks the framework's messages and the example. `tools/ballista_on_framework.py` makes a test copy of the FN Ballista that uses the framework, to check changes against a finished rifle. It needs a copy of the [VostokMods](https://github.com/kzarkadisD/VostokMods) repository. No game files are included.
 
 ## Licence
 

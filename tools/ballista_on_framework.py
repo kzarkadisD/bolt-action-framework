@@ -1,7 +1,7 @@
 # Makes a test copy of the FN Ballista that uses the framework instead of its own scripts, to run its tests on.
-# Usage: ballista_on_framework.py <the repository> <zip to write>. Not a mod to install.
+# Usage: ballista_on_framework.py <a copy of the VostokMods repository> <zip to write>. Not a mod to install.
 import zipfile, sys, os, re
-repo, out = sys.argv[1:3]; ours = repo + '/bolt-action-framework/mod'; theirs = repo + '/fn-ballista/mod'
+repo, out = sys.argv[1:3]; ours = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/mod'; theirs = repo + '/fn-ballista/mod'
 CONFIG = """[gd_resource type="Resource" format=3]
 
 [ext_resource type="Script" path="res://BoltAction/BoltConfig.gd" id="1"]
