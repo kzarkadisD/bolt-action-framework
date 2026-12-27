@@ -26,6 +26,7 @@ var stroke := -1.0        # seconds into the stroke, below 0 when the bolt is at
 var grip := 1.0           # how firmly the right hand holds the bolt, for Hands.gd
 var reaching := 1.0       # how much the left hand is led to the magazine, for Hands.gd
 var base := {}            # the game's rifle this one is built on, see Base.gd
+var _check := Vector3.ZERO   # the ammo check of the M28 and Mosin: how far the bolt is lifted and pulled, and how firmly it is held
 var rest: Vector3         # where the bolt is when it is closed
 var _view := 18.0
 var _muzzle := 0.0
@@ -129,13 +130,43 @@ func _process(delta: float) -> void:
 	owner.raycast.position.y = config.iron_height if optic == null else optic.position.y
 	if config.suppressed_muzzle != 0.0:
 		owner.muzzle.position.z = _muzzle if owner.activeMuzzle == null else config.suppressed_muzzle
-	position = rest + Vector3(0, 0, -config.pull_length * Stroke.pulled(base["times"], stroke))
-	_handle.rotation_degrees.z = -config.lift_angle * Stroke.lifted(base["times"], stroke)
+	_follow_check()
+	position = rest + Vector3(0, 0, -config.pull_length * pulled())
+	_handle.rotation_degrees.z = -config.lift_angle * lifted()
 	if _magazine != null:
 		var body: int = owner.skeleton.find_bone(Base.body(base))
 		var frame: Transform3D = owner.skeleton.get_bone_global_pose(body) * owner.skeleton.get_bone_global_rest(body).affine_inverse()
 		_magazine.transform = frame.affine_inverse() * owner.skeleton.get_bone_global_pose(owner.skeleton.find_bone(Base.MAGAZINE_BONE)) * _magazine_rest
 	_zoom(delta)
+
+
+# How far the bolt is lifted and pulled, and how much the right hand belongs to it, all from 0 to 1
+func lifted() -> float:
+	return Stroke.lifted(base["times"], stroke) + _check.x
+
+
+func pulled() -> float:
+	return Stroke.pulled(base["times"], stroke) + _check.y
+
+
+func held() -> float:
+	return Stroke.held(base["times"], stroke) * grip + _check.z
+
+
+# In the ammo check of the M28 and Mosin the bolt is opened a little. This one does what the rifle's own does.
+func _follow_check() -> void:
+	_check = Vector3.ZERO
+	if not base["native"] or _state() != &"Ammo_Check":
+		return
+	var skeleton: Skeleton3D = owner.skeleton
+	var main := skeleton.find_bone(base["prefix"] + "_Bolt_Main")
+	var handle := skeleton.find_bone(base["prefix"] + "_Bolt_Handle")
+	var turned := skeleton.get_bone_rest(handle).basis.get_rotation_quaternion().angle_to(skeleton.get_bone_pose_rotation(handle))
+	var moved := skeleton.get_bone_pose_position(main).distance_to(skeleton.get_bone_rest(main).origin)
+	var at: float = owner.animator.get("parameters/playback").get_current_play_position()
+	var hand: Array = base["check"]
+	_check = Vector3(clampf(rad_to_deg(turned) / base["lift_angle"], 0.0, 1.0), clampf(moved / base["pull_length"], 0.0, 1.0),
+			smoothstep(hand[0] - 0.2, hand[0], at) - smoothstep(hand[1], hand[1] + 0.25, at))
 
 
 # The game has just set its own zoom in this same step, so ours replaces it. Done in the physics step instead,

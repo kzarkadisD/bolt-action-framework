@@ -87,6 +87,11 @@ func GetMagazine(_data, weaponSlot, swap):
 	var took: float = 1.0 + await settle(); is_state("bolt loads one round", full - 1, true); check("magazine not changed by the same key", ui.mags.size() == 1 and ui.mags[0].amount == 3); check("bolt closed again", bolt.position.is_equal_approx(closed)); check("stroke time", took < 2.0, snappedf(took, .01))
 	check("signals", told == ["shot", "case_thrown", "closed"], told)
 	ui.mags = []; await tap("reload"); await seconds(.3); is_state("R with nothing to load does nothing", full - 1, true)
+	# Ammo check: the sound fits the animation, and on the M28 and Mosin the bolt opens a little and closes again
+	var looks: Animation = rig.animations.get_animation(rig.animator.tree_root.get_node("Ammo_Check").animation); var heard: float = gun.ammoCheck.audioClips[0].get_length(); check("ammo check sound fits the animation", heard <= looks.length and heard > looks.length - .6, [snappedf(heard, .01), snappedf(looks.length, .01)])
+	back = 0.0; lift = 0.0; var firm := 0.0; await tap("ammo_check")
+	for i in int((looks.length + .3) * Engine.physics_ticks_per_second): await physics_frame; back = maxf(back, closed.z - bolt.position.z); lift = maxf(lift, absf(bolt.get_node("Handle").rotation_degrees.z)); firm = maxf(firm, bolt.held())
+	await settle(); check("bolt in the ammo check", (back > far * .3 and back < far * .7 and lift > bolt.config.lift_angle * .95 and firm > .99) if bolt.base.native else (back == 0.0 and lift == 0.0 and firm == 0.0), [snappedf(back, .001), snappedf(lift, 1), firm]); check("bolt closed after the ammo check", bolt.position.is_equal_approx(closed) and is_zero_approx(bolt.get_node("Handle").rotation_degrees.z)); is_state("ammo check changes nothing", full - 1, true)
 	# Swap to a magazine with one round less: the same change in numbers as a shot
 	ui.mags = [slot_mag(full - 2)]; await tap("reload"); took = await settle(); is_state("changing to a fuller-looking magazine is no shot", full - 2, true); check("magazine change time", took > 3.5 and took < 4.6, snappedf(took, .01)); check("old magazine kept its rounds", ui.mags[0].amount == full - 1)
 	# Empty it

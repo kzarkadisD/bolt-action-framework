@@ -1,10 +1,9 @@
 extends SkeletonModifier3D
 # Fits the hands to the rifle after the animation, which is made for the VSD. BoltRifle.gd adds this by itself.
-# Right hand: during the bolt stroke it holds the knob of the bolt handle and moves with it.
+# Right hand: during the bolt stroke, and the ammo check of the M28 and Mosin, it holds the knob of the bolt handle and moves with it.
 # Left hand: near the magazine the whole arm moves by the distance between the VSD's magazine and this one.
 # Everywhere else the animation is left alone.
 
-const Stroke := preload("res://BoltAction/Stroke.gd")
 const Base := preload("res://BoltAction/Base.gd")
 const FINGERS := Vector3(-0.078, 0.004, 0.067)         # where the fingers close, and
 const WRIST_AT := Vector3(-0.056, -0.043, 0.028)       # where the wrist is, as the hand holds the VSD's handle
@@ -33,8 +32,7 @@ func _process_modification() -> void:
 		_arm_l = skeleton.find_bone("Arm_Upper_L")
 		_wrist_l = skeleton.find_bone("Wrist_L")
 	_left(skeleton)
-	if bolt.stroke >= 0.0:
-		_right(skeleton, bolt.stroke)
+	_right(skeleton)
 
 
 func _left(skeleton: Skeleton3D) -> void:
@@ -48,16 +46,16 @@ func _left(skeleton: Skeleton3D) -> void:
 	skeleton.set_bone_global_pose(_arm_l, arm)
 
 
-func _right(skeleton: Skeleton3D, t: float) -> void:
-	var hold: float = Stroke.held(bolt.base["times"], t) * bolt.grip
+func _right(skeleton: Skeleton3D) -> void:
+	var hold: float = bolt.held()
 	if hold <= 0.0:
 		return
 	var body := skeleton.get_bone_global_pose(_body) * skeleton.get_bone_global_rest(_body).affine_inverse()
-	var knob: Vector3 = bolt.rest + (bolt.config.knob - bolt.rest).rotated(Vector3.BACK, -deg_to_rad(bolt.config.lift_angle) * Stroke.lifted(bolt.base["times"], t))
-	knob.z -= bolt.config.pull_length * Stroke.pulled(bolt.base["times"], t)
+	var knob: Vector3 = bolt.rest + (bolt.config.knob - bolt.rest).rotated(Vector3.BACK, -deg_to_rad(bolt.config.lift_angle) * bolt.lifted())
+	knob.z -= bolt.config.pull_length * bolt.pulled()
 	if bolt.base["native"]:   # the arm already works the rifle's own bolt: lead it from there to this one
-		var own: Vector3 = (bolt.base["knob"] as Vector3).rotated(Vector3.BACK, -deg_to_rad(bolt.base["lift_angle"]) * Stroke.lifted(bolt.base["times"], t))
-		own.z -= bolt.base["pull_length"] * Stroke.pulled(bolt.base["times"], t)
+		var own: Vector3 = (bolt.base["knob"] as Vector3).rotated(Vector3.BACK, -deg_to_rad(bolt.base["lift_angle"]) * bolt.lifted())
+		own.z -= bolt.base["pull_length"] * bolt.pulled()
 		var whole := skeleton.get_bone_global_pose(_arm_r)
 		whole.origin += body.basis * (knob - own) * hold
 		skeleton.set_bone_global_pose(_arm_r, whole)

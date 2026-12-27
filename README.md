@@ -81,6 +81,7 @@ For the M28 and Mosin, the examples have the numbers of the rifles' own bolts an
 | `magazineSize` | How many rounds your magazine holds |
 | `reload`, `insertStart`, `insert`, `insertEnd` | The sounds of the bolt. The times of the animations match the game's `Mosin_...` sounds |
 | `reloadEmpty`, `magazineAttachEmpty` | The same sounds as `reloadTactical` and `magazineAttachTactical`. The bolt's sound follows by itself |
+| `ammoCheck` | The one of the rifle you build on, or it will not fit the movement: `SVD_Magazine_Check`, `M28_Ammo_Check` or `Mosin_Ammo_Check` |
 
 **6. Register the weapon as usual**, and then make its animations, or the game stutters when the rifle is first drawn:
 

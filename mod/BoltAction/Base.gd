@@ -4,6 +4,7 @@ extends RefCounted
 # - M28, M28 (MOD) and Mosin: a wooden stock and a bolt of their own, but no magazines. The framework keeps their stroke
 #   and adds the magazine changes, made from the VSD's.
 # times: seconds into the stroke. reach and back are when the hand gets hold of the bolt and lets go again.
+# check: seconds into the ammo check when the hand has hold of the bolt. The VSD's is about the magazine instead.
 # knob, lift_angle, pull_length: the rifle's own bolt, for the hand to be led from there to the new one.
 
 const VSD := {
@@ -12,10 +13,10 @@ const VSD := {
 }
 const M28_TIMES := {"reach": [0.2, 0.41], "lift": [0.41, 0.53], "pull": [0.65, 0.75], "hold": 0.78, "push": [0.82, 0.91], "lower": [1.0, 1.1], "back": [1.1, 1.35], "length": 1.63}
 const NATIVE := [
-	{"prefix": "M28_MOD", "native": true, "knob": Vector3(-0.0276, 0.0004, -0.0343), "lift_angle": 90.0, "pull_length": 0.081, "times": M28_TIMES},
-	{"prefix": "M28", "native": true, "knob": Vector3(-0.0276, 0.0004, -0.0343), "lift_angle": 90.0, "pull_length": 0.081, "times": M28_TIMES},
+	{"prefix": "M28_MOD", "native": true, "knob": Vector3(-0.0276, 0.0004, -0.0343), "lift_angle": 90.0, "pull_length": 0.081, "times": M28_TIMES, "check": [0.4, 1.8]},
+	{"prefix": "M28", "native": true, "knob": Vector3(-0.0276, 0.0004, -0.0343), "lift_angle": 90.0, "pull_length": 0.081, "times": M28_TIMES, "check": [0.4, 1.8]},
 	{"prefix": "Mosin", "native": true, "knob": Vector3(-0.0422, -0.0571, -0.0346), "lift_angle": 81.0, "pull_length": 0.103,
-		"times": {"reach": [0.08, 0.24], "lift": [0.24, 0.37], "pull": [0.43, 0.55], "hold": 0.6, "push": [0.66, 0.76], "lower": [0.84, 0.94], "back": [0.94, 1.15], "length": 1.41}},
+		"times": {"reach": [0.08, 0.24], "lift": [0.24, 0.37], "pull": [0.43, 0.55], "hold": 0.6, "push": [0.66, 0.76], "lower": [0.84, 0.94], "back": [0.94, 1.15], "length": 1.41}, "check": [0.5, 2.2]},
 ]
 const MAGAZINE_BONE := "BoltAction_Magazine"
 
