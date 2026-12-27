@@ -4,6 +4,8 @@
 
 For makers of [Road to Vostok](https://store.steampowered.com/app/1963610/) weapon mods. The game has no bolt-action rifle with a removable magazine. With this framework you can make one, without writing the bolt, the hands or the animations yourself. It adds nothing to the game on its own.
 
+**Download:** [Vostok Mods](https://vostokmods.net/mod/bolt-action-framework). Version 1.0.0, made and tested with game version 0.2.3.1 and Metro Mod Loader 3.5.0.
+
 Your rifle gets:
 
 - a bolt that is worked with the reload key after each shot, and an empty case that comes out with it
@@ -13,7 +15,7 @@ Your rifle gets:
 - softer recoil through sights, so that the picture in a scope stays visible, and a zoom of its own for your own scope
 - a click on an empty chamber
 
-It also works together with the mod ImmersiveXP. Made and tested with game version 0.2.3.1 and Metro Mod Loader 3.5.0.
+It also works together with the mod ImmersiveXP.
 
 It is not for semi-automatics, or for rifles with a built-in magazine. Build those on the game's M28.
 
