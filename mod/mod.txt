@@ -5,3 +5,6 @@ version="1.0.0"
 
 [autoload]
 BoltAction="res://BoltAction/Main.gd"
+
+[updates]
+source="vostokmods:bolt-action-framework"
