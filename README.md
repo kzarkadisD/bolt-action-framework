@@ -140,7 +140,7 @@ Please don't put a copy of the framework into your own mod. Two copies would get
 python tools/pack.py .
 ```
 
-makes the framework and both examples, in `build/`. `tools/test_setup.gd` checks the framework's messages and the examples. `tools/ballista_on_framework.py` makes a test copy of the FN Ballista that uses the framework, to check changes against a finished rifle. It needs a copy of the [VostokMods](https://github.com/kzarkadisD/VostokMods) repository. No game files are included.
+makes the framework and both examples, in `build/`. `tools/test_setup.gd` checks the framework's messages and the examples. `tools/test_bolt.gd` checks a rifle's bolt and reloads. The [FN Ballista and Tikka T3](https://github.com/kzarkadisD/VostokMods) are finished rifles built on the framework, good to check changes against. No game files are included.
 
 ## Licence
 
