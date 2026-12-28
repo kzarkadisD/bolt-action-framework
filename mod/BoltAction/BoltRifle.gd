@@ -7,6 +7,8 @@ extends Node3D
 # - The key for loading single rounds opens the bolt, which stays back. The fire key then puts in one loose round after
 #   the other, and the first key closes the bolt again. A magazine in the rifle is filled up first. Without one, or with
 #   a full one, a single round goes into the empty chamber.
+# - While the bolt is open, the reload key changes the magazine, or puts one in. The bolt stays back, and loads the first
+#   round when it is closed.
 # - Pulling the trigger on an empty chamber clicks.
 # The game itself handles the rifle as a semi-automatic, which is what gives it magazines.
 
@@ -17,7 +19,7 @@ signal round_loaded         # a single round was put in by hand
 
 const Stroke := preload("res://BoltAction/Stroke.gd")
 const Base := preload("res://BoltAction/Base.gd")
-const CHANGES := [&"Reload_Tactical", &"Reload_Empty", &"Magazine_Attach_Tactical", &"Magazine_Attach_Empty", &"Magazine_Detach"]
+const CHANGES := [&"Reload_Tactical", &"Reload_Empty", &"Magazine_Attach_Tactical", &"Magazine_Attach_Empty", &"Magazine_Detach", &"Insert_Reload", &"Insert_Attach"]
 const STEADY := [&"Insert_Start", &"Insert_Idle", &"Insert", &"Insert_End", &"Charge"]   # a sight stays in front of the eye
 const CARTRIDGE := "res://Items/Ammo/Cartridges/Cartridge_Rifle.tscn"
 
@@ -340,6 +342,29 @@ func _load_rounds(slot) -> void:
 		else:
 			slot.chamber = true
 		round_loaded.emit()
+	elif Input.is_action_just_pressed("reload") and state == &"Insert_Idle" and not _closing:
+		_change_open(slot)
+
+
+# A magazine change with the bolt open. The game loads the first round from a new magazine by itself. Here that round
+# goes back into the magazine, as it is the bolt that loads it.
+func _change_open(slot) -> void:
+	var swap: bool = owner.magazine.visible
+	var loaded: bool = slot.chamber
+	if not owner.interface.GetMagazine(owner.data, owner.weaponSlot, swap):
+		return
+	if slot.chamber and not loaded:
+		slot.chamber = false
+		slot.amount += 1
+	owner.weaponSlot.get_child(0).UpdateDetails()
+	if swap:
+		owner.PlayReloadTactical()
+		_pass("Insert_Reload")
+		return
+	owner.PlayMagazineAttachTactical()
+	await _pass("Insert_Attach")
+	owner.magazine.show()
+	owner.UpdateBullets()
 
 
 func _magazine_has_room(slot) -> bool:
@@ -382,7 +407,7 @@ func _follow(slot) -> void:
 		&"Insert_Start":
 			stroke = Stroke.opening(times, at)
 			grip = 1.0 - smoothstep(Stroke.LEAVE.x, Stroke.LEAVE.x + 0.12, at)
-		&"Insert_Idle", &"Insert":
+		&"Insert_Idle", &"Insert", &"Insert_Reload", &"Insert_Attach":
 			stroke = times["hold"]
 			grip = 0.0
 			if _round.visible:

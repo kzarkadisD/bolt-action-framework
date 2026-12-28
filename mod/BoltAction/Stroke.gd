@@ -6,12 +6,15 @@ extends RefCounted
 # - Reload_Empty and Magazine_Attach_Empty: the VSD's calm version, followed by the stroke
 # - Insert_Start, Insert_Idle, Insert and Insert_End: the bolt stays open for single rounds. The arm comes from the
 #   M28, which loads from above, and is turned to where this rifle's opening is.
+# - Insert_Reload and Insert_Attach: a magazine change with the bolt open, from Insert_Idle and back to it. The left hand
+#   does the VSD's calm change while the right one holds the stock.
 # Hands.gd then leads the hands. The times match the sounds of the M28.
 
 const Base := preload("res://BoltAction/Base.gd")
 const HELD := 0.45                    # the moment in the VSD's charge when the hand is at its handle
 # State of the animator: seconds into it when the stroke starts
 const STARTS := {&"Charge": 0.0, &"Reload_Empty": 4.15, &"Magazine_Attach_Empty": 2.75}
+const OPEN_CHANGES := {&"Insert_Reload": &"SVD_Reload_Tactical", &"Insert_Attach": &"SVD_Magazine_Attach_Tactical"}   # with the bolt open
 const STEP := 1.0 / 30.0
 
 # Single rounds, in seconds into Insert_Start, Insert_End and Insert
@@ -107,6 +110,7 @@ static func prepare(config: Resource, player: AnimationPlayer, tree: AnimationTr
 			_replace(library, &"SVD_Reload_Empty", _join(original.get_animation(&"SVD_Reload_Tactical"), STARTS[&"Reload_Empty"], stroke))
 			_replace(library, &"SVD_Magazine_Attach_Empty", _join(original.get_animation(&"SVD_Magazine_Attach_Tactical"), STARTS[&"Magazine_Attach_Empty"], stroke))
 		var places := _add_loading(config, base, library, stroke, skeleton)
+		_add_open_changes(library, base, skeleton)
 		_made[config] = {"library": library, "round": places}
 	if not _machines.has(base["prefix"]):
 		_machines[base["prefix"]] = _add_states(tree.tree_root, base["native"])
@@ -263,12 +267,25 @@ static func _add_changes(library: AnimationLibrary, base: Dictionary, skeleton: 
 	rig.free()
 
 
-static func _change(vsd: Animation, from: Skeleton3D, base: Dictionary, skeleton: Skeleton3D, idle: Animation) -> Animation:
+# Magazine changes while the bolt is open: from Insert_Idle and back to it
+static func _add_open_changes(library: AnimationLibrary, base: Dictionary, skeleton: Skeleton3D) -> void:
+	var rig: Node = load("res://Items/Weapons/SVD/SVD_Rig.tscn").instantiate()
+	var from: AnimationLibrary = rig.animations.get_animation_library(&"")
+	var idle := library.get_animation(&"Bolt_Insert_Idle")
+	var stock := library.get_animation(base["prefix"] + "_Idle")
+	for name in OPEN_CHANGES:
+		library.add_animation("Bolt_" + name, _change(from.get_animation(OPEN_CHANGES[name]), rig.skeleton, base, skeleton, idle, stock))
+	rig.free()
+
+
+# stock: an animation in which the right hand holds the rifle. It goes there for the change, instead of staying as in idle.
+static func _change(vsd: Animation, from: Skeleton3D, base: Dictionary, skeleton: Skeleton3D, idle: Animation, stock: Animation = null) -> Animation:
 	var result := Animation.new()
 	result.length = vsd.length
 	var body := Base.body(base)
 	var start := _frame(vsd, from, "SVD_Body", 0.0).affine_inverse()
 	var here := _frame(idle, skeleton, body, 0.0)
+	var there := _frame(stock, skeleton, body, 0.0) if stock != null else here
 	var body_rest := skeleton.get_bone_global_rest(skeleton.find_bone(body))
 	var magazine_rest := from.get_bone_global_rest(from.find_bone("SVD_Magazine")).affine_inverse()
 	for i in skeleton.get_bone_count():
@@ -287,16 +304,29 @@ static func _change(vsd: Animation, from: Skeleton3D, base: Dictionary, skeleton
 			var t := minf(k * STEP, result.length)
 			var rifle := _frame(vsd, from, "SVD_Body", t)
 			var pose := still
-			if bone == Base.MAGAZINE_BONE:
+			# On the VSD itself the hand holds the same places all the time, so it only needs to leave and arrive softly
+			var reach := reaching(result.length, t) if base["native"] else smoothstep(0.0, 0.2, t) - smoothstep(result.length - 0.2, result.length, t)
+			if bone == "SVD_Magazine":
+				pose = _bone(vsd, from, bone, t)
+				if root:
+					pose = rifle * start * here * rifle.affine_inverse() * pose
+			elif bone == Base.MAGAZINE_BONE:
 				pose = body_rest.affine_inverse() * rifle.affine_inverse() * _bone(vsd, from, "SVD_Magazine", t) * magazine_rest
 			elif bone == body:
 				pose = rifle * start * still
 			elif left:
 				var theirs := _bone(vsd, from, bone, t)
 				if root:
-					pose = rifle * start * here * (here.affine_inverse() * still).interpolate_with(rifle.affine_inverse() * theirs, reaching(result.length, t))
+					pose = rifle * start * here * (here.affine_inverse() * still).interpolate_with(rifle.affine_inverse() * theirs, reach)
 				else:
-					pose = still.interpolate_with(theirs, reaching(result.length, t))
+					pose = still.interpolate_with(theirs, reach)
+			elif stock != null and bone.ends_with("_R"):
+				var held := smoothstep(0.0, 0.35, t) - smoothstep(result.length - 0.35, result.length, t)
+				var on_stock := _bone(stock, skeleton, bone, 0.0)
+				if root:
+					pose = rifle * start * here * (here.affine_inverse() * still).interpolate_with(there.affine_inverse() * on_stock, held)
+				else:
+					pose = still.interpolate_with(on_stock, held)
 			elif root:
 				pose = rifle * start * still
 			result.position_track_insert_key(position, t, pose.origin)
@@ -316,6 +346,10 @@ static func _add_states(original: AnimationNodeStateMachine, native: bool) -> An
 	var names := [&"Insert_Start", &"Insert_Idle", &"Insert", &"Insert_End"]
 	var ways := [[&"Idle", &"Insert_Start", &"Insert_Start"], [&"Insert_Start", &"Insert_Idle", &""], [&"Insert_Idle", &"Insert", &"Insert"], [&"Insert", &"Insert_Idle", &""],
 			[&"Insert_Idle", &"Insert_End", &"Insert_End"], [&"Insert_End", &"Idle", &""]]
+	for name in OPEN_CHANGES:
+		names.append(name)
+		ways.append([&"Insert_Idle", name, name])
+		ways.append([name, &"Insert_Idle", &""])
 	if native:
 		for name in [&"Charge", &"Reload_Tactical", &"Reload_Empty", &"Magazine_Attach_Tactical", &"Magazine_Attach_Empty", &"Magazine_Detach"]:
 			names.append(name)

@@ -1,6 +1,6 @@
 extends SceneTree
 # Draws moments of the bolt stroke, the reloads and single rounds of a rifle made with the framework, without starting the game.
-# Animations: Idle, Charge (the stroke), Reload_Tactical, Reload_Empty, Magazine_Attach_Tactical, Magazine_Attach_Empty, Magazine_Detach, Insert_Start, Insert, Insert_End.
+# Animations: Idle, Charge (the stroke), Reload_Tactical, Reload_Empty, Magazine_Attach_Tactical, Magazine_Attach_Empty, Magazine_Detach, Insert_Start, Insert, Insert_End, and with the bolt open Insert_Idle, Insert_Reload, Insert_Attach.
 # FRAMEWORK, MOD_ZIP: the packed framework and mod, as .zip files. RIG: the rifle's _Rig.tscn. OUTD: where the pictures go. SHOTS: name,animation,time,view[,a sight to show];...
 # SET: optional, other settings to try, like opening_side=40.0;magazine_shift=Vector3(0, 0.04, -0.1)
 const VIEWS := {"R": [Vector3(-.62, .16, -.06), Vector3(0, -.02, .0), 48.0], "FP": [Vector3(-.05, .11, -.2), Vector3(-.03, -.02, .4), 65.0], "CANT": [Vector3(-.045, .075, -.2), Vector3(-.012, -.005, .03), 32.0], "HIP": [Vector3(-.05, .05, -.35), Vector3(-.05, .05, 1), 75.0], "BACK": [Vector3(-.4, .25, -.42), Vector3(-.02, -.01, .02), 40.0],
@@ -31,10 +31,10 @@ func run() -> void:
 		a[1] = tree.tree_root.get_node(state).animation
 		for m in ap.get_animation(a[1]).get_track_count(): if ap.get_animation(a[1]).track_get_type(m) == Animation.TYPE_METHOD: ap.get_animation(a[1]).track_set_enabled(m, false)
 		fake.stroke = maxf(t - start, -1.0); fake.grip = 1.0; rnd.visible = state == "Insert" and t < St.PUSHED
-		if base.native: fake.reaching = St.reaching(ap.get_animation(a[1]).length - (TM.length if start < 100.0 else 0.0), t) if state in ["Reload_Tactical", "Reload_Empty", "Magazine_Attach_Tactical", "Magazine_Attach_Empty", "Magazine_Detach"] else 0.0
+		if base.native: fake.reaching = St.reaching(ap.get_animation(a[1]).length - (TM.length if start < 100.0 else 0.0), t) if state in ["Reload_Tactical", "Reload_Empty", "Magazine_Attach_Tactical", "Magazine_Attach_Empty", "Magazine_Detach", "Insert_Reload", "Insert_Attach"] else 0.0
 		match state:
 			"Insert_Start": fake.stroke = St.opening(TM, t); fake.grip = 1.0 - smoothstep(St.LEAVE.x, St.LEAVE.x + .12, t)
-			"Insert_Idle", "Insert": fake.stroke = TM.hold; fake.grip = 0.0; rnd.transform = St.round_at(C, t).scaled_local(Vector3.ONE * C.round_size)
+			"Insert_Idle", "Insert", "Insert_Reload", "Insert_Attach": fake.stroke = TM.hold; fake.grip = 0.0; rnd.transform = St.round_at(C, t).scaled_local(Vector3.ONE * C.round_size)
 			"Insert_End": fake.stroke = St.closing(TM, t); fake.grip = smoothstep(St.COME.y - .12, St.COME.y, t)
 		if a.size() > 4: at.get_node(a[4]).show()
 		bolt.position = rest - Vector3(0, 0, C.pull_length * St.pulled(TM, fake.stroke)); bolt.get_node("Handle").rotation_degrees.z = -C.lift_angle * St.lifted(TM, fake.stroke)

@@ -4,13 +4,14 @@
 
 For makers of [Road to Vostok](https://store.steampowered.com/app/1963610/) weapon mods. The game has no bolt-action rifle with a removable magazine. With this framework you can make one, without writing the bolt, the hands or the animations yourself. It adds nothing to the game on its own.
 
-**Download:** [Vostok Mods](https://vostokmods.net/mod/bolt-action-framework). Version 1.1.1, made and tested with game version 0.2.3.1 and Metro Mod Loader 3.5.0.
+**Download:** [Vostok Mods](https://vostokmods.net/mod/bolt-action-framework). Version 1.2.0, made and tested with game version 0.2.3.1 and Metro Mod Loader 3.5.0.
 
 Your rifle gets:
 
 - a bolt that is worked with the reload key after each shot, and an empty case that comes out with it
 - magazine changes that end with the bolt when the rifle was empty
 - single rounds loaded by hand through the open bolt, with or without a magazine, with the same keys as the game's M28
+- magazine changes while the bolt is open: the bolt stays back, and loads the first round when it is closed
 - hands that follow your bolt and your magazine
 - softer recoil through sights, so that the picture in a scope stays visible, and a zoom of its own for your own scope
 - a click on an empty chamber
@@ -110,11 +111,15 @@ Everything described on this page stays the same in all versions 1.x. Anything t
 Engine.get_meta("RTVModLib").has_mod("bolt-action-framework", "1.0.0")
 ```
 
-Rifles built on the M28 or Mosin need `"1.1.0"`, and rifles that use `round_seat` need `"1.1.1"`.
+Rifles built on the M28 or Mosin need `"1.1.0"`, and rifles that use `round_seat` need `"1.1.1"`. Magazine changes with the bolt open came with `"1.2.0"`.
 
 Please don't put a copy of the framework into your own mod. Two copies would get in each other's way.
 
 ## Changes
+
+**1.2.0**
+- New: with the bolt held open for single rounds, the reload key changes the magazine, or puts one in. The bolt stays back, and closing it loads the first round. Every rifle on the framework gets this without a change
+- `tools/preview.gd` can draw this as well
 
 **1.1.1**
 - New: `round_seat`, for rifles that are open at the side and closed on top. Single rounds then go in from the side

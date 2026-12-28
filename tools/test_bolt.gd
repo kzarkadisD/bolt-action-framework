@@ -1,6 +1,6 @@
 extends SceneTree
 # Plays a rifle made with the framework, with the game's own weapon code and simulated keys: shots, bolt, magazine changes, single rounds.
-# PART: all but the single rounds (main) or only them (rounds).
+# PART: only the single rounds (rounds), only magazine changes with the bolt open (open), or all the rest (main).
 # MOD_ZIP: the packed mod, FRAMEWORK: the packed framework, as .zip files. IXP: optional, a .zip copy of the mod ImmersiveXP, which replaces the game's weapon code. GUN, MAG: the rifle's and its magazine's .tres. RIG: its _Rig.tscn.
 var bad := 0
 func check(name: String, ok: bool, extra = "") -> void:
@@ -79,7 +79,7 @@ func GetMagazine(_data, weaponSlot, swap):
 	far = bolt.config.pull_length; check("set up by itself", rig.skeleton.has_node("References/Round") and rig.skeleton.has_node("Hands") and bolt.has_node("First")); var told := []
 	for n in ["shot", "case_thrown", "closed", "round_loaded"]: bolt.connect(n, func(): told.append(n))
 
-	if OS.get_environment("PART") == "rounds": await rounds(bolt, closed, full); print("CHECK RESULT ", "PASS" if bad == 0 else "FAIL %d" % bad); quit(bad); return
+	if OS.get_environment("PART") in ["rounds", "open"]: await call("open_changes" if OS.get_environment("PART") == "open" else "rounds", bolt, closed, full); print("CHECK RESULT ", "PASS" if bad == 0 else "FAIL %d" % bad); quit(bad); return
 	clicks = 0; await tap("fire"); check("no click with the shot", clicks == 0, clicks); is_state("a shot empties the chamber, no round lost", full, false); check("case stays in", slot.casing and get_meta("cases", 0) == 0)
 	await seconds(.3); clicks = 0; await tap("fire"); check("one click on an empty chamber", clicks == 1, clicks); g.weaponPosition = 1; clicks = 0; await tap("fire"); check("no click while lowered", clicks == 0 and slot.amount == full, clicks); g.weaponPosition = 2; is_state("no second shot without the bolt", full, false)
 	Input.action_press("aim"); await steps(5); check("aims", g.isAiming and (OS.get_environment("IXP") == "" or "overhaulSettings" in rig.get_node("Handling"))); var aimed := true; var camera = script("extends 'res://Scripts/Camera.gd'\nfunc _ready(): pass\nfunc _physics_process(_d): pass\n").new(); camera.camera = Camera3D.new(); g.aimFOV = 20.0; g.baseFOV = 70.0; camera.camera.fov = 20.0
@@ -157,6 +157,29 @@ func rounds(bolt, closed: Vector3, full: int) -> void:
 	await tap("fire"); ui.mags = [slot_mag(full)]; await tap("reload"); await seconds(5.6); await settle(); is_state("empty reload afterwards", full - 1, true); await tap("fire"); await seconds(.2); await tap("reload"); await settle(); is_state("bolt afterwards", full - 2, true)
 	# Two rifles in a row use the same prepared animations
 	rig.free(); g.isReloading = false; rig = load(OS.get_environment("RIG")).instantiate(); man.add_child(rig); await steps(5); rig.Magazine(true, false); g.weaponPosition = 2; slot.amount = 2; ui.loose = 1; await steps(10); await press("prepare"); await seconds(1.5); check("works on the next rifle", anim() == &"Insert_Idle"); await press("insert"); await seconds(1.0); check("round taken", slot.amount == 3 and ui.loose == 0)
+# The reload key while the bolt is open: the magazine is changed, the bolt stays back, and closing it loads the first round
+func open_change(bolt, closed: Vector3, name: StringName) -> Dictionary:
+	var seen := {"played": false, "back": true, "busy": true, "round": false, "low": 0.0, "time": 0.0}; var body: int = rig.skeleton.find_bone(load("res://BoltAction/Base.gd").body(bolt.base))
+	var mag_bone: int = rig.skeleton.find_bone(load("res://BoltAction/Base.gd").magazine_bone(bolt.base)); var there := func() -> Vector3: return (rig.skeleton.get_bone_global_pose(body).affine_inverse() * rig.skeleton.get_bone_global_pose(mag_bone)).origin
+	var home: Vector3 = there.call(); await press("reload"); await steps(4)
+	while anim() == name and seen.time < 8.0:
+		seen.played = true; seen.time += 1.0 / Engine.physics_ticks_per_second; seen.back = seen.back and closed.z - bolt.position.z > far * .95; seen.busy = seen.busy and g.isReloading and g.isInserting; seen.round = seen.round or rig.skeleton.get_node("References/Round").visible; seen.low = maxf(seen.low, there.call().distance_to(home)); await physics_frame
+	await steps(2); seen.home = there.call().distance_to(home); return seen
+func open_changes(bolt, closed: Vector3, full: int) -> void:
+	set_meta("cases", 0); slot.state = ""; slot.amount = 0; slot.chamber = false; slot.casing = true; ui.loose = 0; ui.mags = []; await seconds(.3); await press("prepare"); await seconds(1.5); check("open for a magazine change", anim() == &"Insert_Idle" and get_meta("cases", 0) == 1)
+	await press("reload"); await seconds(.3); check("no magazine, nothing happens", anim() == &"Insert_Idle"); is_state("  and nothing is lost", 0, false)
+	ui.mags = [slot_mag(full)]; var seen: Dictionary = await open_change(bolt, closed, &"Insert_Reload"); check("R changes the magazine with the bolt back", seen.played and seen.back and seen.busy and not seen.round, seen); check("  the magazine comes out and goes back in", seen.low > .1 and seen.home < .002, [snappedf(seen.low, .001), snappedf(seen.home, .0001)]); check("  takes as long as the game's", seen.time > 3.0 and seen.time < 4.6, snappedf(seen.time, .01))
+	is_state("  the chamber stays empty until the bolt closes", full, false); check("  bolt still open", anim() == &"Insert_Idle" and g.isInserting and not g.isReloading and closed.z - bolt.position.z > far * .95); check("  the empty one is in the pocket", ui.mags.size() == 1 and ui.mags[0].amount == 0)
+	await press("prepare"); await seconds(2.0); is_state("  closing loads the first round", full - 1, true); check("  closed, nothing left on", bolt.position.is_equal_approx(closed) and anim() == &"Idle" and not g.isInserting and not g.isReloading and get_meta("cases", 0) == 1); await tap("fire"); is_state("  and it fires", full - 1, false)
+	# A round in the chamber stays there, and the old magazine keeps its rounds. A single round can follow.
+	slot.amount = full - 1; slot.chamber = true; slot.casing = false; ui.mags = [slot_mag(full - 2)]; ui.loose = 1; await seconds(.3); await press("prepare"); await seconds(1.5); await open_change(bolt, closed, &"Insert_Reload"); is_state("with a round in the chamber", full - 2, true); check("  no round lost or made", ui.mags[0].amount == full - 1)
+	await press("insert"); await seconds(1.0); is_state("  single rounds still go in afterwards", full - 1, true); await press("reload"); await seconds(.1); Input.action_press("prepare"); await steps(2); Input.action_release("prepare"); await seconds(.3); check("  the bolt cannot be closed during the change", anim() == &"Insert_Reload"); await seconds(5.0); check("  and stays open after it", anim() == &"Insert_Idle"); await press("prepare"); await seconds(2.0)
+	# Without a magazine
+	rig.Magazine(false, false); slot.nested.erase(mag); slot.amount = 0; slot.chamber = false; ui.mags = [slot_mag(full)]; await press("prepare"); await seconds(1.5); seen = await open_change(bolt, closed, &"Insert_Attach"); check("R puts a magazine in with the bolt back", seen.played and seen.back and seen.busy and rig.magazine.visible and seen.low > .1, seen); is_state("  chamber still empty", full, false); check("  taken from the inventory", ui.mags.is_empty())
+	await press("prepare"); await seconds(2.0); is_state("  closing loads the first round", full - 1, true)
+	# One round put in by hand first, then the magazine: one more than the magazine holds
+	rig.Magazine(false, false); slot.amount = 0; slot.chamber = false; ui.loose = 1; ui.mags = [slot_mag(full)]; await press("prepare"); await seconds(1.5); await press("insert"); await seconds(1.0); await open_change(bolt, closed, &"Insert_Attach"); await press("prepare"); await seconds(2.0); is_state("a round by hand, then a full magazine", full, true)
+	if slot.nested.count(mag) == 0: slot.nested.append(mag)
 # Aiming through a sight while the bolt is open: the sight stays in front of the eye
 class Eye extends Node:      # looks at the end of each frame, when everything has moved: that is what the player sees
 	var look: Callable; var worst := 0.0
