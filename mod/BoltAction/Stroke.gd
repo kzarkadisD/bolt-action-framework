@@ -18,6 +18,8 @@ const STEP := 1.0 / 30.0
 const LEAVE := Vector2(1.0, 1.28)     # Insert_Start: the hand goes from the open bolt to the pouch
 const COME := Vector2(0.0, 0.33)      # Insert_End: and back
 const PUSHED := 0.55                  # Insert: the round is in
+const SIDEWAYS := Vector2(0.32, 0.45) # Insert, with a round_seat: the round goes in from the side,
+const CHAMBER := 0.085                # and this far forward until PUSHED
 const M28 := "res://Items/Weapons/M28/M28_MOD_Rig.tscn"
 const ARM_FROM := Vector3(0.0, 0.005, -0.015)       # the M28's opening
 
@@ -55,13 +57,22 @@ static func _at(table: Array, t: float) -> float:
 
 # Rifles with a wooden stock: how much the left hand belongs to the magazine during a magazine change
 static func reaching(length: float, t: float) -> float:
-	return smoothstep(0.0, 0.3, t) - smoothstep(length - 1.1, length - 0.5, t)
+	return smoothstep(0.2, 0.42, t) - smoothstep(length - 1.25, length - 0.95, t)   # not while the hand is on the VSD's own, longer handguard
 
 
 static func round_at(config: Resource, t: float) -> Transform3D:
 	var places: Array[Transform3D] = _made[config]["round"]
-	var i := clampf(t / STEP, 0.0, places.size() - 1.001)
-	return places[int(i)].interpolate_with(places[int(i) + 1], i - int(i))
+	var seat: Vector3 = config.round_seat
+	var i := clampf((t if seat == Vector3.ZERO else minf(t, SIDEWAYS.x)) / STEP, 0.0, places.size() - 1.001)
+	var place := places[int(i)].interpolate_with(places[int(i) + 1], i - int(i))
+	if seat == Vector3.ZERO:
+		return place
+	var level := smoothstep(SIDEWAYS.x - 0.06, SIDEWAYS.x + 0.02, t)   # at the height of the opening first, then in
+	var inside := smoothstep(SIDEWAYS.x, SIDEWAYS.y, t)
+	var turned := place.interpolate_with(Transform3D.IDENTITY, level)
+	var at := Vector3(lerpf(place.origin.x, seat.x, inside), lerpf(place.origin.y, seat.y, level), lerpf(place.origin.z, seat.z, level))
+	at.z += CHAMBER * smoothstep(SIDEWAYS.y, PUSHED, t)
+	return Transform3D(turned.basis, at)
 
 
 # For a mod's own Main.gd: makes the animations when the game starts, or it would stutter when the rifle is first drawn.

@@ -4,7 +4,7 @@
 
 For makers of [Road to Vostok](https://store.steampowered.com/app/1963610/) weapon mods. The game has no bolt-action rifle with a removable magazine. With this framework you can make one, without writing the bolt, the hands or the animations yourself. It adds nothing to the game on its own.
 
-**Download:** [Vostok Mods](https://vostokmods.net/mod/bolt-action-framework). Version 1.1.0, made and tested with game version 0.2.3.1 and Metro Mod Loader 3.5.0.
+**Download:** [Vostok Mods](https://vostokmods.net/mod/bolt-action-framework). Version 1.1.1, made and tested with game version 0.2.3.1 and Metro Mod Loader 3.5.0.
 
 Your rifle gets:
 
@@ -63,6 +63,7 @@ On the M28 and Mosin, rounds that are seen in the magazine go into a node called
 | `wrist_roll` | Turns the wrist while it holds the knob. Below 0 is outwards, away from the grip. Only for rifles built on the VSD |
 | `opening`, `opening_side` | Where single rounds go in, and from which side: 0 is from above, 90 from the right |
 | `round_size` | Size of the round in the hand. 1 is the game's own rifle cartridge |
+| `round_seat` | Only for rifles that are open at the side and closed on top: where a single round lies once it is in the opening. It then goes in sideways and forward instead of straight down. Leave it out for the others |
 | `magazine_shift` | From the VSD's magazine to yours, so that the left hand finds it |
 | `iron_height` | Height of your iron sights |
 | `sighted_kick`, `scoped_climb`, `scoped_drift` | Recoil through sights |
@@ -109,11 +110,17 @@ Everything described on this page stays the same in all versions 1.x. Anything t
 Engine.get_meta("RTVModLib").has_mod("bolt-action-framework", "1.0.0")
 ```
 
-Rifles built on the M28 or Mosin need `"1.1.0"`.
+Rifles built on the M28 or Mosin need `"1.1.0"`, and rifles that use `round_seat` need `"1.1.1"`.
 
 Please don't put a copy of the framework into your own mod. Two copies would get in each other's way.
 
 ## Changes
+
+**1.1.1**
+- New: `round_seat`, for rifles that are open at the side and closed on top. Single rounds then go in from the side
+- A scope stays clear and zoomed in while the bolt is worked, and clear while single rounds are loaded by hand
+- Fixed: the inventory could not be closed after a magazine was changed from the menu
+- On the M28 and Mosin, the left hand reaches for the magazine at a better moment
 
 **1.1.0**
 - New: rifles can be built on the game's M28, M28 (MOD) and Mosin as well

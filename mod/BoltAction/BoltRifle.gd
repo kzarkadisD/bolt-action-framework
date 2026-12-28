@@ -18,6 +18,7 @@ signal round_loaded         # a single round was put in by hand
 const Stroke := preload("res://BoltAction/Stroke.gd")
 const Base := preload("res://BoltAction/Base.gd")
 const CHANGES := [&"Reload_Tactical", &"Reload_Empty", &"Magazine_Attach_Tactical", &"Magazine_Attach_Empty", &"Magazine_Detach"]
+const STEADY := [&"Insert_Start", &"Insert_Idle", &"Insert", &"Insert_End", &"Charge"]   # a sight stays in front of the eye
 const CARTRIDGE := "res://Items/Ammo/Cartridges/Cartridge_Rifle.tscn"
 
 @export var config: Resource
@@ -33,6 +34,7 @@ var _muzzle := 0.0
 var _working := false     # this stroke was started with the reload key
 var _stopped := false     # the game's own step is skipped once
 var _closing := false
+var _changing := false    # a magazine change is playing
 var _had_round := false   # before the game's own step
 var _had_amount := 0
 var _had_timer := 0.0
@@ -43,6 +45,10 @@ var _handle: Node3D
 var _magazine: MeshInstance3D       # on the M28 and Mosin, which have none of their own
 var _magazine_rest: Transform3D
 var _round: Node3D
+var _holder: Transform3D    # where the skeleton is by itself
+var _aimed_pose: Transform3D   # the rifle in the hands while nothing plays
+var _resting := 0.0         # for how long nothing has been playing
+var _held := 0.0            # how much the rifle is kept in front of the eye, from 0 to 1
 
 
 func _ready() -> void:
@@ -54,6 +60,7 @@ func _ready() -> void:
 		return
 	base = Base.of(owner.skeleton)
 	rest = position
+	_holder = owner.skeleton.transform
 	_handle = get_node("Handle")
 	_muzzle = owner.muzzle.position.z
 	Stroke.prepare(config, owner.animations, owner.animator, owner.skeleton)
@@ -137,7 +144,30 @@ func _process(delta: float) -> void:
 		var body: int = owner.skeleton.find_bone(Base.body(base))
 		var frame: Transform3D = owner.skeleton.get_bone_global_pose(body) * owner.skeleton.get_bone_global_rest(body).affine_inverse()
 		_magazine.transform = frame.affine_inverse() * owner.skeleton.get_bone_global_pose(owner.skeleton.find_bone(Base.MAGAZINE_BONE)) * _magazine_rest
+	_hold_sight(delta)
 	_zoom(delta)
+
+
+# The animations for the bolt and for single rounds move the rifle a little away from the eye. That turns a scope black, so while the player
+# looks through a sight, arms and rifle are moved back by as much. Canted or from the hip it moves as always.
+func _hold_sight(delta: float) -> void:
+	var state := _state()
+	_resting = _resting + delta if state == &"Idle" else 0.0
+	if _resting > 0.5 or _aimed_pose == Transform3D():
+		_aimed_pose = _pose()
+	var settling := state == &"Idle" and _held > 0.0 and _resting <= 0.5   # the animator still blends into the pose at rest
+	var steady: bool = (STEADY.has(state) or settling) and owner.gameData.isAiming and owner.activeOptic != null
+	_held = move_toward(_held, 1.0 if steady else 0.0, delta * (20.0 if steady else 6.0))   # quickly, before the rifle has moved
+	if _held == 0.0:
+		owner.skeleton.transform = _holder
+	else:   # the animations ran in the physics step before this, so this is what the player sees
+		owner.skeleton.transform = _holder * Transform3D().interpolate_with(_aimed_pose * _pose().affine_inverse(), smoothstep(0.0, 1.0, _held))
+
+
+# Where the animations have the rifle, on the skeleton
+func _pose() -> Transform3D:
+	var body: int = owner.skeleton.find_bone(Base.body(base))
+	return owner.skeleton.get_bone_global_pose(body) * owner.skeleton.get_bone_global_rest(body).affine_inverse()
 
 
 # How far the bolt is lifted and pulled, and how much the right hand belongs to it, all from 0 to 1
@@ -214,11 +244,17 @@ func before() -> void:
 		owner.gameData.isReloading = true
 		owner.PlayReload()
 		owner.animator["parameters/conditions/Charge"] = true
+	var handling: Node = owner.get_node_or_null("Handling")
+	if handling != null:
+		handling.set_physics_process(not _working)   # _keep_aim does its step meanwhile
+	owner.gameData.weaponAction = "Manual" if _working else owner.data.weaponAction   # the camera's zoom goes by this
 	_load_rounds(slot)
 
 
 # Runs right after the game's own step
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if _working:
+		_keep_aim(delta)
 	if _stopped:
 		_stopped = false
 		owner.set_physics_process(true)
@@ -231,6 +267,19 @@ func _physics_process(_delta: float) -> void:
 	elif not _had_round and Input.is_action_just_pressed("fire") and _can_fire(slot):
 		_click()
 	_follow(slot)
+
+
+# The game lowers a semi-automatic while it reloads, but not a bolt-action rifle. ImmersiveXP lowers both. While the
+# reload key works the bolt, the rifle's position is therefore set as if nothing was being reloaded, and it stays aimed.
+# A magazine change still lowers it.
+func _keep_aim(delta: float) -> void:
+	var handling: Node = owner.get_node_or_null("Handling")
+	if handling == null or handling.is_physics_processing():
+		return
+	var reloading: bool = owner.gameData.isReloading
+	owner.gameData.isReloading = false
+	handling._physics_process(delta)
+	owner.gameData.isReloading = reloading
 
 
 # The game has just loaded the next round by itself. Put it back: that takes the bolt.
@@ -316,8 +365,12 @@ func _state() -> StringName:
 # Follows the animation that is playing, and does what the stroke does at the right moments
 func _follow(slot) -> void:
 	var state := _state()
-	if _working or CHANGES.has(state):   # the game forgets this at the start of a magazine change, and the view would stay zoomed in
+	var changing := CHANGES.has(state)
+	if _working or changing:   # the game forgets this at the start of a magazine change, and the view would stay zoomed in
 		owner.gameData.isReloading = true
+	elif _changing:            # the game's own step does not run while the menu is open, and the menu does not close during a reload
+		owner.gameData.isReloading = false
+	_changing = changing
 	var at: float = owner.animator.get("parameters/playback").get_current_play_position()
 	var last := stroke
 	grip = 1.0

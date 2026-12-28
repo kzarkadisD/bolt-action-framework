@@ -19,6 +19,9 @@ extends Resource
 @export_range(-90.0, 90.0) var opening_side := 30.0
 ## Size of the round in the hand. 1 is the game's own rifle cartridge.
 @export_range(0.5, 4.0) var round_size := 1.4
+## For rifles that are open at the side and closed on top: where the middle of the round is once it lies in the opening.
+## The round then goes in sideways and forward into the chamber. Leave it at zero for the M28's way, straight down.
+@export var round_seat := Vector3.ZERO
 ## From where the VSD's magazine is to where this one is, so that the left hand finds it.
 @export var magazine_shift := Vector3(0.0, 0.038, -0.047)
 

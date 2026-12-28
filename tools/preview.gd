@@ -2,7 +2,8 @@ extends SceneTree
 # Draws moments of the bolt stroke, the reloads and single rounds of a rifle made with the framework, without starting the game.
 # Animations: Idle, Charge (the stroke), Reload_Tactical, Reload_Empty, Magazine_Attach_Tactical, Magazine_Attach_Empty, Magazine_Detach, Insert_Start, Insert, Insert_End.
 # FRAMEWORK, MOD_ZIP: the packed framework and mod, as .zip files. RIG: the rifle's _Rig.tscn. OUTD: where the pictures go. SHOTS: name,animation,time,view[,a sight to show];...
-const VIEWS := {"R": [Vector3(-.62, .16, -.06), Vector3(0, -.02, .0), 48.0], "FP": [Vector3(-.05, .11, -.2), Vector3(-.03, -.02, .4), 65.0], "BACK": [Vector3(-.4, .25, -.42), Vector3(-.02, -.01, .02), 40.0],
+# SET: optional, other settings to try, like opening_side=40.0;magazine_shift=Vector3(0, 0.04, -0.1)
+const VIEWS := {"R": [Vector3(-.62, .16, -.06), Vector3(0, -.02, .0), 48.0], "FP": [Vector3(-.05, .11, -.2), Vector3(-.03, -.02, .4), 65.0], "CANT": [Vector3(-.045, .075, -.2), Vector3(-.012, -.005, .03), 32.0], "HIP": [Vector3(-.05, .05, -.35), Vector3(-.05, .05, 1), 75.0], "BACK": [Vector3(-.4, .25, -.42), Vector3(-.02, -.01, .02), 40.0],
 	"L": [Vector3(.62, -.05, .3), Vector3(0, -.08, .1), 50.0], "BELOW": [Vector3(.35, -.45, .32), Vector3(0, -.08, .11), 48.0]}
 func strip(n: Node) -> void:
 	n.set_script(null)
@@ -15,6 +16,7 @@ func run() -> void:
 	var we := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(.55, .6, .65); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color.WHITE; e.ambient_light_energy = .8; we.environment = e; vp.add_child(we)
 	var sun := DirectionalLight3D.new(); vp.add_child(sun); sun.rotation_degrees = Vector3(-45, 150, 0)
 	var rig = load(OS.get_environment("RIG")).instantiate(); var sk: Skeleton3D = rig.skeleton; var at = rig.attachments; var ap: AnimationPlayer = rig.animations; var tree = rig.animator; rig.animator.active = false; var C = sk.get_node("References/Bolt").config; strip(rig); vp.add_child(rig)
+	for s in OS.get_environment("SET").split(";", false): var kv := s.split("=", true, 1); C.set(kv[0], str_to_var(kv[1]))
 	var BS = load("res://BoltAction/Base.gd"); var base: Dictionary = BS.of(sk); var TM: Dictionary = base.times; var fake = load("res://BoltAction/BoltRifle.gd").new(); fake.config = C; fake.base = base; fake.rest = sk.get_node("References/Bolt").position   # only holds the numbers for the hands
 	var hand := SkeletonModifier3D.new(); hand.set_script(load("res://BoltAction/Hands.gd")); hand.bolt = fake; sk.add_child(hand)
 	var rnd: Node3D = load("res://Items/Ammo/Cartridges/Cartridge_Rifle.tscn").instantiate(); sk.get_node("References").add_child(rnd)
