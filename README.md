@@ -4,7 +4,7 @@
 
 For makers of [Road to Vostok](https://store.steampowered.com/app/1963610/) weapon mods. The game has no bolt-action rifle with a removable magazine. With this framework you can make one, without writing the bolt, the hands or the animations yourself. It adds nothing to the game on its own.
 
-**Download:** [Vostok Mods](https://vostokmods.net/mod/bolt-action-framework). Version 1.2.0, made and tested with game version 0.2.3.1 and Metro Mod Loader 3.5.0.
+**Download:** [Vostok Mods](https://vostokmods.net/mod/bolt-action-framework). Version 1.2.1, made and tested with game version 0.2.3.1 and Metro Mod Loader 3.5.0.
 
 Your rifle gets:
 
@@ -116,6 +116,9 @@ Rifles built on the M28 or Mosin need `"1.1.0"`, and rifles that use `round_seat
 Please don't put a copy of the framework into your own mod. Two copies would get in each other's way.
 
 ## Changes
+
+**1.2.1**
+- Fixed: the inventory could not be closed for 3 to 6 seconds after a magazine was put in, taken out or swapped from the menu. It can now be closed at once, as with the game's own rifles
 
 **1.2.0**
 - New: with the bolt held open for single rounds, the reload key changes the magazine, or puts one in. The bolt stays back, and closing it loads the first round. Every rifle on the framework gets this without a change

@@ -391,9 +391,10 @@ func _state() -> StringName:
 func _follow(slot) -> void:
 	var state := _state()
 	var changing := CHANGES.has(state)
-	if _working or changing:   # the game forgets this at the start of a magazine change, and the view would stay zoomed in
+	var in_menu: bool = changing and owner.gameData.freeze   # the menu does not close during a reload, but as with the game's rifles it may
+	if _working or (changing and not in_menu):   # the game forgets this at the start of a magazine change, and the view would stay zoomed in
 		owner.gameData.isReloading = true
-	elif _changing:            # the game's own step does not run while the menu is open, and the menu does not close during a reload
+	elif _changing or in_menu:   # the game's own step, which ends a reload, does not run while the menu is open
 		owner.gameData.isReloading = false
 	_changing = changing
 	var at: float = owner.animator.get("parameters/playback").get_current_play_position()
