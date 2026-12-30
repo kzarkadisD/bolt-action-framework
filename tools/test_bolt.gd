@@ -1,6 +1,6 @@
 extends SceneTree
 # Plays a rifle made with the framework, with the game's own weapon code and simulated keys: shots, bolt, magazine changes, single rounds.
-# PART: only the single rounds (rounds), only magazine changes with the bolt open (open), or all the rest (main).
+# PART: only the single rounds (rounds), only magazine changes with the bolt open (open), only inspecting with it open (inspect), or all the rest (main).
 # MOD_ZIP: the packed mod, FRAMEWORK: the packed framework, as .zip files. IXP: optional, a .zip copy of the mod ImmersiveXP, which replaces the game's weapon code. GUN, MAG: the rifle's and its magazine's .tres. RIG: its _Rig.tscn.
 var bad := 0
 func check(name: String, ok: bool, extra = "") -> void:
@@ -79,7 +79,7 @@ func GetMagazine(_data, weaponSlot, swap):
 	far = bolt.config.pull_length; check("set up by itself", rig.skeleton.has_node("References/Round") and rig.skeleton.has_node("Hands") and bolt.has_node("First")); var told := []
 	for n in ["shot", "case_thrown", "closed", "round_loaded"]: bolt.connect(n, func(): told.append(n))
 
-	if OS.get_environment("PART") in ["rounds", "open"]: await call("open_changes" if OS.get_environment("PART") == "open" else "rounds", bolt, closed, full); print("CHECK RESULT ", "PASS" if bad == 0 else "FAIL %d" % bad); quit(bad); return
+	if OS.get_environment("PART") in ["rounds", "open", "inspect"]: await call({"open": "open_changes", "rounds": "rounds", "inspect": "inspects"}[OS.get_environment("PART")], bolt, closed, full); print("CHECK RESULT ", "PASS" if bad == 0 else "FAIL %d" % bad); quit(bad); return
 	clicks = 0; await tap("fire"); check("no click with the shot", clicks == 0, clicks); is_state("a shot empties the chamber, no round lost", full, false); check("case stays in", slot.casing and get_meta("cases", 0) == 0)
 	await seconds(.3); clicks = 0; await tap("fire"); check("one click on an empty chamber", clicks == 1, clicks); g.weaponPosition = 1; clicks = 0; await tap("fire"); check("no click while lowered", clicks == 0 and slot.amount == full, clicks); g.weaponPosition = 2; is_state("no second shot without the bolt", full, false)
 	Input.action_press("aim"); await steps(5); check("aims", g.isAiming and (OS.get_environment("IXP") == "" or "overhaulSettings" in rig.get_node("Handling"))); var aimed := true; var camera = script("extends 'res://Scripts/Camera.gd'\nfunc _ready(): pass\nfunc _physics_process(_d): pass\n").new(); camera.camera = Camera3D.new(); g.aimFOV = 20.0; g.baseFOV = 70.0; camera.camera.fov = 20.0
@@ -180,6 +180,42 @@ func open_changes(bolt, closed: Vector3, full: int) -> void:
 	# One round put in by hand first, then the magazine: one more than the magazine holds
 	rig.Magazine(false, false); slot.amount = 0; slot.chamber = false; ui.loose = 1; ui.mags = [slot_mag(full)]; await press("prepare"); await seconds(1.5); await press("insert"); await seconds(1.0); await open_change(bolt, closed, &"Insert_Attach"); await press("prepare"); await seconds(2.0); is_state("a round by hand, then a full magazine", full, true)
 	if slot.nested.count(mag) == 0: slot.nested.append(mag)
+# Inspecting while the bolt is open. The keys are sent as events, so that the game's own _input gets them as well.
+func key(action: String) -> void:
+	for down in [true, false]: var e := InputEventAction.new(); e.action = action; e.pressed = down; Input.parse_input_event(e); await steps(2)
+func inspects(bolt, closed: Vector3, full: int) -> void:
+	var sk: Skeleton3D = rig.skeleton; var B = load("res://BoltAction/Base.gd"); var body: int = sk.find_bone(B.body(bolt.base)); var mag_bone: int = sk.find_bone(B.magazine_bone(bolt.base)); var names := ["Arm_Upper_R", "Wrist_R", "Arm_Upper_L", "Wrist_L"]
+	var pose := func() -> Array: return [sk.get_bone_global_pose(body)] + names.map(func(n): return sk.get_bone_global_pose(sk.find_bone(n)))
+	var turned := func() -> float: return rad_to_deg(sk.get_bone_global_pose(body).basis.get_rotation_quaternion().angle_to(sk.get_bone_global_rest(body).basis.get_rotation_quaternion()))
+	var native: int = sk.find_bone(bolt.base.prefix + "_Bolt_Main"); var mag_at := func() -> Vector3: return (sk.get_bone_global_pose(body).affine_inverse() * sk.get_bone_global_pose(mag_bone)).origin
+	set_meta("cases", 0); slot.state = ""; slot.amount = 2; slot.chamber = false; slot.casing = true; ui.loose = 1; ui.mags = [slot_mag(full)]; await seconds(.3)
+	# The same with the bolt closed is the game's own, to compare with
+	var plain := [0.0]; var mag_plain: Vector3 = mag_at.call(); var look := func() -> void: plain[0] = maxf(plain[0], mag_at.call().distance_to(mag_plain))
+	physics_frame.connect(look)
+	await key("inspect"); await seconds(2.0); check("closed: inspects as always", anim() == &"Inspect_Front" and g.isInspecting and closed.is_equal_approx(bolt.position), anim()); var front: Array = pose.call(); await key("weapon_high"); await seconds(1.5); check("closed: the other side", anim() == &"Inspect_Back", anim()); var behind: Array = pose.call(); await key("inspect"); await seconds(2.0); check("closed: and back", anim() == &"Idle" and not g.isInspecting, anim()); for i in 3: await key("inspect"); await seconds(.3)
+	await seconds(1.7); await key("inspect"); await seconds(2.0); physics_frame.disconnect(look)   # quick presses let the magazine swing a little, also in the game's own
+	await press("prepare"); await seconds(1.6); check("bolt open", anim() == &"Insert_Idle" and g.isInserting); var home: Array = pose.call(); var mag_home: Vector3 = mag_at.call(); var own_bolt := sk.get_bone_pose_position(native) if native >= 0 else Vector3.ZERO
+	var seen := {"back": true, "bolt": true, "mag": 0.0, "jump": 0.0, "busy": true, "names": []}; var last := [pose.call()]
+	var watch := func() -> void:
+		if not seen.names.has(anim()): seen.names.append(anim())
+		seen.back = seen.back and closed.z - bolt.position.z > far * .95 and absf(bolt.get_node("Handle").rotation_degrees.z) > bolt.config.lift_angle * .95; seen.busy = seen.busy and g.isInserting and not g.isReloading; seen.mag = maxf(seen.mag, mag_at.call().distance_to(mag_home))
+		if native >= 0: seen.bolt = seen.bolt and sk.get_bone_pose_position(native).distance_to(own_bolt) < .001
+		var now: Array = pose.call(); for i in now.size(): seen.jump = maxf(seen.jump, now[i].origin.distance_to(last[0][i].origin))
+		last[0] = now
+	physics_frame.connect(watch); var near := func(a: Array, b: Array) -> float: return range(a.size()).map(func(i): return a[i].origin.distance_to(b[i].origin) + a[i].basis.get_rotation_quaternion().angle_to(b[i].basis.get_rotation_quaternion()) * .1).max()
+	await key("inspect"); check("open: the key starts it", g.isInspecting and g.inspectPosition == 1); await seconds(2.0); check("  front, in the game's own pose", anim() == &"Open_Inspect_Front" and near.call(pose.call(), front) < .003, [anim(), snappedf(near.call(pose.call(), front), .0001)]); check("  the rifle is turned", turned.call() > 30.0, snappedf(turned.call(), 1))
+	await key("weapon_high"); await seconds(1.5); check("  back, in the game's own pose", anim() == &"Open_Inspect_Back" and g.inspectPosition == 2 and near.call(pose.call(), behind) < .003, [anim(), snappedf(near.call(pose.call(), behind), .0001)])
+	await key("weapon_low"); await seconds(1.5); check("  and front again", anim() == &"Open_Inspect_Back_Return" and near.call(pose.call(), front) < .003, anim())
+	await press("prepare"); await press("insert"); await press("reload"); await tap("fire"); await seconds(.3); check("  the other keys do nothing meanwhile", g.isInspecting and g.isInserting and String(anim()).begins_with("Open_") and ui.loose == 1 and ui.mags.size() == 1); is_state("  nothing loaded or fired", 2, false)
+	await key("inspect"); await seconds(2.0); check("  the key ends it", anim() == &"Insert_Idle" and not g.isInspecting and g.isInserting, anim()); check("  hands and rifle where they were", near.call(pose.call(), home) < .001, near.call(pose.call(), home))
+	await key("inspect"); await seconds(1.6); await key("weapon_high"); await seconds(1.2); await key("inspect"); await seconds(2.0); check("  ends from the back as well", anim() == &"Insert_Idle" and not g.isInspecting and g.inspectPosition == 1, [anim(), g.inspectPosition]); check("  hands and rifle where they were", near.call(pose.call(), home) < .001)
+	await key("inspect"); await seconds(.3); await key("inspect"); await seconds(.3); await key("inspect"); await seconds(2.0); check("  pressed three times quickly", g.isInspecting and anim() == &"Open_Inspect_Front", anim()); await key("inspect"); await seconds(2.0)
+	physics_frame.disconnect(watch); check("  the bolt stays back all the time", seen.back and seen.bolt and seen.busy, seen.names); check("  the magazine is as steady as in the game's own", seen.mag < plain[0] + .005, [snappedf(seen.mag, .0001), snappedf(plain[0], .0001)]); check("  no jumps", seen.jump < .06, snappedf(seen.jump, .001)); check("  one case, once", get_meta("cases", 0) == 1, get_meta("cases", 0))
+	# Two keys right after each other: whichever comes first counts, and nothing gets stuck
+	Input.action_press("insert"); await steps(1); Input.action_release("insert"); await key("inspect"); await seconds(2.5); check("a round and then inspect: nothing stuck", (anim() == &"Insert_Idle") != g.isInspecting and slot.amount == 3 and ui.loose == 0, [anim(), g.isInspecting]); if g.isInspecting: await key("inspect"); await seconds(2.0)
+	await press("reload"); await key("inspect"); check("not during a magazine change", not g.isInspecting and anim() == &"Insert_Reload", anim()); await seconds(5.0)
+	await press("prepare"); await key("inspect"); check("not while the bolt closes", not g.isInspecting, anim()); await seconds(2.2); check("closed, nothing left on", anim() == &"Idle" and bolt.position.is_equal_approx(closed) and not g.isInserting and not g.isInspecting and not g.isReloading, anim()); is_state("  loaded", full - 1, true)
+	await seconds(1.0); check("  and stays at rest", anim() == &"Idle"); await tap("fire"); is_state("  fires", full - 1, false); await seconds(.5); await key("inspect"); await seconds(2.0); check("the game's own inspecting still works", anim() == &"Inspect_Front" and closed.is_equal_approx(bolt.position), anim()); await key("inspect"); await seconds(2.0); check("  and ends", anim() == &"Idle" and not g.isInspecting, anim())
 # Aiming through a sight while the bolt is open: the sight stays in front of the eye
 class Eye extends Node:      # looks at the end of each frame, when everything has moved: that is what the player sees
 	var look: Callable; var worst := 0.0

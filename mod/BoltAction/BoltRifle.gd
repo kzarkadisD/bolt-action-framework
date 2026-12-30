@@ -9,6 +9,7 @@ extends Node3D
 #   a full one, a single round goes into the empty chamber.
 # - While the bolt is open, the reload key changes the magazine, or puts one in. The bolt stays back, and loads the first
 #   round when it is closed.
+# - While the bolt is open, the rifle can be inspected with the game's own keys. The bolt stays back.
 # - Pulling the trigger on an empty chamber clicks.
 # The game itself handles the rifle as a semi-automatic, which is what gives it magazines.
 
@@ -36,6 +37,7 @@ var _muzzle := 0.0
 var _working := false     # this stroke was started with the reload key
 var _stopped := false     # the game's own step is skipped once
 var _closing := false
+var _passing := 0         # changes of state the animator has been asked for just now
 var _changing := false    # a magazine change is playing
 var _had_round := false   # before the game's own step
 var _had_amount := 0
@@ -325,6 +327,8 @@ func _load_rounds(slot) -> void:
 	if g.freeze or g.isCaching or g.isPlacing or g.isDrawing:
 		return
 	var state := _state()
+	if _inspect(state):
+		return
 	if Input.is_action_just_pressed("prepare"):
 		if state == &"Idle" and not (g.isOccupied or g.isInspecting or g.isChecking or g.isReloading or g.isFiring or g.isClearing or g.isInserting or _working) and slot.state != "Jammed":
 			owner.PlayInsertStart()
@@ -344,6 +348,44 @@ func _load_rounds(slot) -> void:
 		round_loaded.emit()
 	elif Input.is_action_just_pressed("reload") and state == &"Insert_Idle" and not _closing:
 		_change_open(slot)
+
+
+# Inspecting with the bolt open. The game's own keys for it do nothing while isInserting is on, so this does the same as its
+# _input. isInserting stays on: it keeps the rifle from firing, from being put away and from being closed. True while inspecting.
+func _inspect(state: StringName) -> bool:
+	var g = owner.gameData
+	if not g.isInserting:
+		return false
+	var open: bool = String(state).begins_with(Stroke.OPEN)
+	if Input.is_action_pressed("rail_movement"):
+		return g.isInspecting
+	if Input.is_action_just_pressed("inspect"):
+		if g.isInspecting:
+			g.isInspecting = false
+			g.inspectPosition = 1
+			owner.PlayInspectEnd()
+			_turn(&"Inspect_Idle")
+			return true
+		if (open or state == &"Insert_Idle") and not _closing and _passing == 0:
+			g.isInspecting = true
+			g.inspectPosition = 1
+			owner.PlayInspectStart()
+			_turn(&"Inspect_Front")
+	elif g.isInspecting and Input.is_action_just_pressed("weapon_high") and g.inspectPosition == 1:
+		g.inspectPosition = 2
+		owner.PlayInspectRotate()
+		_turn(&"Inspect_Back")
+	elif g.isInspecting and Input.is_action_just_pressed("weapon_low") and g.inspectPosition == 2:
+		g.inspectPosition = 1
+		owner.PlayInspectRotate()
+		_turn(&"Inspect_Front")
+	return g.isInspecting
+
+
+# Which way the animator goes while inspecting. Left on, as the game does.
+func _turn(way: StringName) -> void:
+	for condition in [&"Inspect_Front", &"Inspect_Back", &"Inspect_Idle"]:
+		owner.animator["parameters/conditions/" + condition] = condition == way
 
 
 # A magazine change with the bolt open. The game loads the first round from a new magazine by itself. Here that round
@@ -378,9 +420,11 @@ func _room(slot) -> bool:
 # Lets the animator go on to a state, once
 func _pass(state: String) -> void:
 	var condition := "parameters/conditions/" + state
+	_passing += 1
 	owner.animator[condition] = true
 	await get_tree().create_timer(0.1, false).timeout
 	owner.animator[condition] = false
+	_passing -= 1
 
 
 func _state() -> StringName:
@@ -419,6 +463,10 @@ func _follow(slot) -> void:
 			stroke = Stroke.closing(times, at)
 			grip = smoothstep(Stroke.COME.y - 0.12, Stroke.COME.y, at)
 		_:
+			if String(state).begins_with(Stroke.OPEN):
+				stroke = times["hold"]
+				grip = 0.0
+				return
 			if not Stroke.STARTS.has(state):
 				if _working and stroke >= 0.0:
 					_working = false

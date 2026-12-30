@@ -8,6 +8,7 @@ extends RefCounted
 #   M28, which loads from above, and is turned to where this rifle's opening is.
 # - Insert_Reload and Insert_Attach: a magazine change with the bolt open, from Insert_Idle and back to it. The left hand
 #   does the VSD's calm change while the right one holds the stock.
+# - Open_Inspect_...: the rifle's own inspecting with the bolt open, from Insert_Idle and back to it
 # Hands.gd then leads the hands. The times match the sounds of the M28.
 
 const Base := preload("res://BoltAction/Base.gd")
@@ -15,6 +16,8 @@ const HELD := 0.45                    # the moment in the VSD's charge when the 
 # State of the animator: seconds into it when the stroke starts
 const STARTS := {&"Charge": 0.0, &"Reload_Empty": 4.15, &"Magazine_Attach_Empty": 2.75}
 const OPEN_CHANGES := {&"Insert_Reload": &"SVD_Reload_Tactical", &"Insert_Attach": &"SVD_Magazine_Attach_Tactical"}   # with the bolt open
+const INSPECTS := [&"Inspect_Front", &"Inspect_Back", &"Inspect_Back_Return", &"Inspect_Front_Idle", &"Inspect_Back_Idle"]   # the game's. The last two are the ways back
+const OPEN := "Open_"                 # before the names of the ones with the bolt open
 const STEP := 1.0 / 30.0
 
 # Single rounds, in seconds into Insert_Start, Insert_End and Insert
@@ -111,6 +114,7 @@ static func prepare(config: Resource, player: AnimationPlayer, tree: AnimationTr
 			_replace(library, &"SVD_Magazine_Attach_Empty", _join(original.get_animation(&"SVD_Magazine_Attach_Tactical"), STARTS[&"Magazine_Attach_Empty"], stroke))
 		var places := _add_loading(config, base, library, stroke, skeleton)
 		_add_open_changes(library, base, skeleton)
+		_add_open_inspects(library, base, skeleton)
 		_made[config] = {"library": library, "round": places}
 	if not _machines.has(base["prefix"]):
 		_machines[base["prefix"]] = _add_states(tree.tree_root, base["native"])
@@ -278,6 +282,50 @@ static func _add_open_changes(library: AnimationLibrary, base: Dictionary, skele
 	rig.free()
 
 
+# Inspecting while the bolt is open. The turns are the rifle's own. It starts and ends as in Insert_Idle, and what is neither
+# an arm nor the rifle or its magazine, like the bolt of the M28 and Mosin, stays as it is there.
+static func _add_open_inspects(library: AnimationLibrary, base: Dictionary, skeleton: Skeleton3D) -> void:
+	var open := library.get_animation(&"Bolt_Insert_Idle")
+	var body := Base.body(base)
+	var open_body := _bone(open, skeleton, body, 0.0)
+	for name in INSPECTS:
+		var own := library.get_animation(base["prefix"] + "_" + name)
+		var result := Animation.new()
+		result.length = own.length
+		for track in own.get_track_count():
+			if not own.track_get_type(track) in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D]:
+				own.copy_track(track, result)
+		for i in skeleton.get_bone_count():
+			var bone := skeleton.get_bone_name(i)
+			if bone.begins_with("IK") or bone == "neutral_bone":
+				continue
+			var moves := bone == body or bone == Base.magazine_bone(base) or bone.ends_with("_L") or bone.ends_with("_R")
+			var root := skeleton.get_bone_parent(i) < 0 and bone != body
+			var still := _bone(open, skeleton, bone, 0.0)
+			var path := NodePath("Armature/Skeleton3D:" + bone)
+			var position := result.add_track(Animation.TYPE_POSITION_3D)
+			var rotation := result.add_track(Animation.TYPE_ROTATION_3D)
+			result.track_set_path(position, path)
+			result.track_set_path(rotation, path)
+			for k in ceili(result.length / STEP) + 1:
+				var t := minf(k * STEP, result.length)
+				var turned := 1.0      # how much of the rifle's own movement there is
+				if name == &"Inspect_Front":
+					turned = smoothstep(0.0, 0.35, t)
+				elif name.ends_with("_Idle"):
+					turned = 1.0 - smoothstep(result.length - 0.35, result.length, t)
+				var pose := _bone(own, skeleton, bone, t)
+				if root:      # arms and the like stay with the rifle while it moves
+					var own_body := _bone(own, skeleton, body, t)
+					var from := open_body.affine_inverse() * still
+					pose = open_body.interpolate_with(own_body, turned) * from.interpolate_with(own_body.affine_inverse() * pose, turned if moves else 0.0)
+				else:
+					pose = still.interpolate_with(pose, turned if moves else 0.0)
+				result.position_track_insert_key(position, t, pose.origin)
+				result.rotation_track_insert_key(rotation, t, pose.basis.get_rotation_quaternion())
+		library.add_animation("Bolt_" + OPEN + name, result)
+
+
 # stock: an animation in which the right hand holds the rifle. It goes there for the change, instead of staying as in idle.
 static func _change(vsd: Animation, from: Skeleton3D, base: Dictionary, skeleton: Skeleton3D, idle: Animation, stock: Animation = null) -> Animation:
 	var result := Animation.new()
@@ -355,12 +403,22 @@ static func _add_states(original: AnimationNodeStateMachine, native: bool) -> An
 			names.append(name)
 			ways.append([&"Idle", name, name])
 			ways.append([name, &"Idle", &""])
+	for i in original.get_transition_count():   # inspecting with the bolt open goes the same ways as the game's, but from and to Insert_Idle
+		var from := original.get_transition_from(i)
+		var to := original.get_transition_to(i)
+		if INSPECTS.has(from) or INSPECTS.has(to):
+			ways.append([_open_state(from), _open_state(to), &"", original.get_transition(i).duplicate()])
+	for name in INSPECTS:
+		names.append(_open_state(name))
 	for name in names:
 		if not machine.has_node(name):
 			machine.add_node(name, AnimationNodeAnimation.new())
 		machine.get_node(name).animation = "Bolt_" + name
 	for way in ways:
 		if machine.has_transition(way[0], way[1]):
+			continue
+		if way.size() > 3:
+			machine.add_transition(way[0], way[1], way[3])
 			continue
 		var transition := AnimationNodeStateMachineTransition.new()
 		transition.advance_mode = AnimationNodeStateMachineTransition.ADVANCE_MODE_AUTO
@@ -369,3 +427,7 @@ static func _add_states(original: AnimationNodeStateMachine, native: bool) -> An
 			transition.switch_mode = AnimationNodeStateMachineTransition.SWITCH_MODE_AT_END
 		machine.add_transition(way[0], way[1], transition)
 	return machine
+
+
+static func _open_state(state: StringName) -> StringName:
+	return StringName(OPEN + state) if INSPECTS.has(state) else &"Insert_Idle"
