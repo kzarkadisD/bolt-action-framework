@@ -31,6 +31,8 @@ const ARM_FROM := Vector3(0.0, 0.005, -0.015)       # the M28's opening
 
 static var _made := {}      # settings: the animations, and where the round is during Insert, one place for each STEP
 static var _machines := {}  # base rifle: the states of its animator
+static var _clips := {}     # settings: the movements Mag Loader asks for, see BoltByHand.gd
+static var rigs := {}       # scene of a rifle: its settings, from warm_up
 
 
 static func lifted(times: Dictionary, t: float) -> float:
@@ -91,6 +93,7 @@ static func warm_up(rig_scene: PackedScene) -> bool:
 	var fine: bool = bolt != null and bolt.problems(rig).is_empty()
 	if fine:
 		prepare(bolt.config, rig.animations, rig.animator, rig.skeleton)
+		rigs[rig_scene.resource_path] = bolt.config
 	else:
 		push_error("[BoltAction] %s: %s" % [rig_scene.resource_path, "it has no node with BoltRifle.gd" if bolt == null else ", ".join(bolt.problems(rig))])
 	rig.free()
@@ -121,6 +124,22 @@ static func prepare(config: Resource, player: AnimationPlayer, tree: AnimationTr
 	player.remove_animation_library(&"")
 	player.add_animation_library(&"", _made[config]["library"])
 	tree.tree_root = _machines[base["prefix"]]
+
+
+# Only these, as Mag Loader goes by the ends of the names, and others have the same
+static func clips(config: Resource) -> AnimationLibrary:
+	if not _clips.has(config):
+		var all: AnimationLibrary = _made[config]["library"]
+		var library := AnimationLibrary.new()
+		for name in all.get_animation_list():
+			for wanted in ["SVD_", "Bolt_"]:
+				if String(name).trim_prefix(wanted) in ["Magazine_Check", "Charge", "Magazine_Detach", "Magazine_Attach_Tactical", "Reload_Tactical"]:
+					library.add_animation(name, all.get_animation(name))
+			for base in Base.NATIVE + [Base.VSD]:
+				if name == StringName(base["prefix"] + "_Idle"):
+					library.add_animation(name, all.get_animation(name))
+		_clips[config] = library
+	return _clips[config]
 
 
 static func _replace(library: AnimationLibrary, name: StringName, animation: Animation) -> void:
@@ -264,7 +283,7 @@ static func _add_changes(library: AnimationLibrary, base: Dictionary, skeleton: 
 	var rig: Node = load("res://Items/Weapons/SVD/SVD_Rig.tscn").instantiate()
 	var from: AnimationLibrary = rig.animations.get_animation_library(&"")
 	library.add_animation(&"Bolt_Charge", stroke)
-	for name in [&"Reload_Tactical", &"Magazine_Attach_Tactical", &"Magazine_Detach"]:
+	for name in [&"Reload_Tactical", &"Magazine_Attach_Tactical", &"Magazine_Detach", &"Magazine_Check"]:
 		library.add_animation("Bolt_" + name, _change(from.get_animation("SVD_" + name), rig.skeleton, base, skeleton, idle))
 	library.add_animation(&"Bolt_Reload_Empty", _join(library.get_animation(&"Bolt_Reload_Tactical"), STARTS[&"Reload_Empty"], stroke))
 	library.add_animation(&"Bolt_Magazine_Attach_Empty", _join(library.get_animation(&"Bolt_Magazine_Attach_Tactical"), STARTS[&"Magazine_Attach_Empty"], stroke))

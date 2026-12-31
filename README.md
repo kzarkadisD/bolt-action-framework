@@ -4,7 +4,7 @@
 
 For makers of [Road to Vostok](https://store.steampowered.com/app/1963610/) weapon mods. The game has no bolt-action rifle with a removable magazine. With this framework you can make one, without writing the bolt, the hands or the animations yourself. It adds nothing to the game on its own.
 
-**Download:** [Vostok Mods](https://vostokmods.net/mod/bolt-action-framework). Version 1.3.0, made and tested with game version 0.2.3.1 and Metro Mod Loader 3.5.0.
+**Download:** [Vostok Mods](https://vostokmods.net/mod/bolt-action-framework). Version 1.4.0, made and tested with game version 0.2.3.1 and Metro Mod Loader 3.5.0.
 
 Your rifle gets:
 
@@ -17,7 +17,7 @@ Your rifle gets:
 - softer recoil through sights, so that the picture in a scope stays visible, and a zoom of its own for your own scope
 - a click on an empty chamber
 
-It also works together with the mod ImmersiveXP.
+It also works together with the mods ImmersiveXP and [Mag Loader](https://vostokmods.net/mod/mag-loader) by Joni. With Mag Loader, your bolt, magazine and hands show while the player loads by hand, without anything to set up.
 
 It is not for semi-automatics, or for rifles with a built-in magazine: the game's own M28 and Mosin already work that way.
 
@@ -112,11 +112,14 @@ Everything described on this page stays the same in all versions 1.x. Anything t
 Engine.get_meta("RTVModLib").has_mod("bolt-action-framework", "1.0.0")
 ```
 
-Rifles built on the M28 or Mosin need `"1.1.0"`, and rifles that use `round_seat` need `"1.1.1"`. Magazine changes with the bolt open came with `"1.2.0"`, and inspecting with it open with `"1.3.0"`.
+Rifles built on the M28 or Mosin need `"1.1.0"`, and rifles that use `round_seat` need `"1.1.1"`. Magazine changes with the bolt open came with `"1.2.0"`, inspecting with it open with `"1.3.0"`, and Mag Loader with `"1.4.0"`.
 
 Please don't put a copy of the framework into your own mod. Two copies would get in each other's way.
 
 ## Changes
+
+**1.4.0**
+- New: works with Mag Loader. Loading magazines and single rounds by hand, clearing the chamber and changing magazines show your rifle's own bolt, magazine and hands. Every rifle on the framework gets this without a change
 
 **1.3.0**
 - New: with the bolt held open for single rounds, the rifle can be inspected from both sides, with the same keys as always. The bolt stays back. Every rifle on the framework gets this without a change
