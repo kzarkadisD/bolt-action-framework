@@ -76,6 +76,14 @@ func _ready() -> void:
 	first.name = "First"
 	first.set_script(load("res://BoltAction/First.gd"))
 	add_child(first)
+	var before_loader := Node.new()
+	var after_loader := Node.new()
+	for node in [before_loader, after_loader]:
+		node.set_script(load("res://BoltAction/ReloadKey.gd"))
+		node.data = owner.gameData
+	after_loader.first = before_loader
+	add_child(before_loader)
+	add_child(after_loader)
 	_round = load(CARTRIDGE).instantiate()
 	_round.name = "Round"
 	_round.visible = false

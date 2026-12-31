@@ -118,6 +118,9 @@ Please don't put a copy of the framework into your own mod. Two copies would get
 
 ## Changes
 
+**1.4.1**
+- Fixed: with Mag Loader, the reload key put a loose round into an empty rifle when there was no loaded magazine. Single rounds now go in only with their own keys, or when you drag one onto the rifle. Every rifle on the framework gets this without a change
+
 **1.4.0**
 - New: works with Mag Loader. Loading magazines and single rounds by hand, clearing the chamber and changing magazines show your rifle's own bolt, magazine and hands. Every rifle on the framework gets this without a change
 

@@ -12,7 +12,7 @@ func says(name: String, change: Callable, words: String) -> void:
 func _initialize() -> void: run()
 func run() -> void:
 	for z in ["FRAMEWORK", "EXAMPLE_M28", "EXAMPLE", "OTHER"]: if OS.get_environment(z) != "": check(z + " mounts", ProjectSettings.load_resource_pack(OS.get_environment(z)))
-	for f in ["Base", "BoltConfig", "BoltRifle", "First", "Hands", "Main", "Stroke"]: check(f + ".gd compiles", (load("res://BoltAction/%s.gd" % f) as GDScript).can_instantiate())
+	for f in ["Base", "BoltConfig", "BoltRifle", "First", "Hands", "Main", "ReloadKey", "Stroke"]: check(f + ".gd compiles", (load("res://BoltAction/%s.gd" % f) as GDScript).can_instantiate())
 	var St = load("res://BoltAction/Stroke.gd"); var fine = load(E + "_Rig.tscn").instantiate(); check("the example is set up right", fine.skeleton.get_node("References/Bolt").problems(fine).is_empty(), fine.skeleton.get_node("References/Bolt").problems(fine)); fine.free()
 	says("no settings", func(_r, b): b.config = null, "BoltConfig")
 	says("wrong kind of settings", func(_r, b): b.config = Resource.new(), "BoltConfig")
